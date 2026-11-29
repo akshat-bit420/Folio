@@ -64,6 +64,7 @@ export function PdfViewport({
   const textTaskRef = useRef<TextLayer | null>(null)
   const renderQueueRef = useRef<Promise<void>>(Promise.resolve())
   const taskSeqRef = useRef(0)
+  const prevScaleRef = useRef<number | null>(null)
   const dragTraceRef = useRef({
     active: false,
     moved: false,
@@ -95,6 +96,23 @@ export function PdfViewport({
     const mySeq = taskSeqRef.current
     const stale = () => cancelled || mySeq !== taskSeqRef.current
 
+    // A ZOOM (same page, changed scale) debounces before it touches anything:
+    // dragging the zoom slider fires a burst of scale changes, and each one
+    // used to cancel the in-flight render and queue a fresh one — the worker
+    // churned through half-finished heavy renders while the page sat on the
+    // stretched old-bitmap preview, which is exactly the "zoomed in but
+    // scaled down" look. 120ms after the LAST change, exactly one render
+    // runs. Stale entries exit before sleeping, so a burst costs one debounce
+    // in total. Page turns (page changed) and doc swaps (scale unchanged)
+    // render immediately.
+    // prevPageRef is read here, in the effect body, BEFORE the flip-cue
+    // effect (declared later, so it runs after this one) advances it.
+    const zoomOnly =
+      prevPageRef.current === pageNumber &&
+      prevScaleRef.current !== null &&
+      prevScaleRef.current !== scale
+    prevScaleRef.current = scale
+
     // Wait (capped) for an in-progress selection drag to finish before the
     // old text layer is cleared — a wipe mid-drag would destroy the user's
     // selection and make highlight/annotate silently do nothing.
@@ -107,10 +125,16 @@ export function PdfViewport({
 
     const executeRender = async () => {
       try {
+        // Queued intermediates from a zoom burst exit before doing anything.
+        if (stale()) return
+        if (zoomOnly) {
+          await sleep(120)
+          if (stale()) return
+        }
         // Cancel whatever canvas/text work the previous page still had going.
         if (activeTaskRef.current) {
           activeTaskRef.current.cancel()
-          await activeTaskRef.current.promise.catch(() => { })
+          await activeTaskRef.current.promise.catch(() => {})
           activeTaskRef.current = null
         }
         if (textTaskRef.current) {
@@ -171,7 +195,7 @@ export function PdfViewport({
           })
           if (stale()) {
             renderTask.cancel()
-            await renderTask.promise.catch(() => { })
+            await renderTask.promise.catch(() => {})
             return
           }
           activeTaskRef.current = renderTask
@@ -313,14 +337,14 @@ export function PdfViewport({
       window.setTimeout(() => {
         const tracePayload = trace.moved
           ? {
-            moved: true,
-            downX: trace.downX,
-            downY: trace.downY,
-            endX: trace.endX,
-            endY: trace.endY,
-            minY: trace.minY,
-            maxY: trace.maxY,
-          }
+              moved: true,
+              downX: trace.downX,
+              downY: trace.downY,
+              endX: trace.endX,
+              endY: trace.endY,
+              minY: trace.minY,
+              maxY: trace.maxY,
+            }
           : undefined
         const captured = capturePageSelection(pageEl, tracePayload, pageNumber)
         if (captured) {
@@ -376,14 +400,24 @@ export function PdfViewport({
         .join(' ')}
       onMouseDown={() => onSelectAnnotation(null)}
     >
-      <canvas ref={canvasRef} className={styles.canvas} />
-      <div ref={textRef} className={`textLayer ${styles.textLayer}`} />
-      <OverlayLayer
-        highlights={pageHighlights}
-        annotations={pageAnnotations}
-        activeAnnotationId={activeAnnotationId}
-        onSelectAnnotation={onSelectAnnotation}
-      />
+      <div className={styles.sheet}>
+        <canvas ref={canvasRef} className={styles.canvas} />
+        <div ref={textRef} className={`textLayer ${styles.textLayer}`} />
+        <OverlayLayer
+          highlights={pageHighlights}
+          annotations={pageAnnotations}
+          activeAnnotationId={activeAnnotationId}
+          onSelectAnnotation={onSelectAnnotation}
+        />
+        {/* Lamplight's warm multiply wash. Transparent unless the theme
+            sets --page-tint; blends only within .sheet (the filter on it
+            isolates the group), above canvas + text + annotations. */}
+        <div className={styles.tint} aria-hidden="true" />
+        {/* Lamplight's sunset glow (CSS-only, --page-glow): a multiply
+            gradient pouring from above the book like a reading lamp.
+            Transparent unless the theme sets the variable. */}
+        <div className={styles.glow} aria-hidden="true" />
+      </div>
       {children}
     </div>
   )

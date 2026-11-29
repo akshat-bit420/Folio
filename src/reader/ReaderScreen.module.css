@@ -272,7 +272,10 @@
      group, and Chromium/WebKit then stop honouring backface-visibility on
      it, so the departing page bleeds through mirrored past 90°. The face
      is one inset img with nothing to clip anyway. */
-  background: var(--paper);
+  /* Face backing behind the baked page image. Themes set --page-face-bg to
+     the page's own tone (dark grey in dark, lamplit cream in lamplight) so
+     the face never flashes the wrong paper color; default is white paper. */
+  background: var(--page-face-bg, #ffffff);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   box-shadow: 0 14px 40px rgb(0 0 0 / 0.42);
@@ -409,4 +412,4 @@
 .settingsAction:disabled {
   opacity: 0.45;
   cursor: default;
-}
+} 

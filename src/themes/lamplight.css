@@ -1,15 +1,39 @@
-/* Lamplight — warm page, dark room.
+/* Lamplight — dark room, sunset pages.
  *
- * Dark espresso room with brown leather book edges, but the page sheet
- * stays warm cream so PDF colors, charts, and graphs render naturally.
- * No canvas inversion or grayscale — content colors are preserved.
+ * Dark espresso room with brown leather book edges. The page IS themed
+ * here (v40, stronger than v39; retuned in v43): two presentation layers
+ * over untouched engine pixels. --page-tint is a dusty terracotta multiply
+ * wash — rose-clay warmth, deliberately NOT yellow — that turns the paper
+ * dusty sunset-rose while text stays black and crisp and every colored
+ * figure keeps its hue (multiply warms colors; it never grays or scrambles
+ * them the way the old sepia filter did). --page-glow is a CSS-only gradient
+ * layer that pours lamplight from above the book, like a reading lamp
+ * hanging over the desk. The engine paints the document exactly as
+ * authored (white backing, original colors, device-resolution sharpness);
+ * the wash is also baked into turn faces and island previews at capture
+ * time (ReaderScreen bakeFace reads --page-tint). No filter and no blend
+ * on the canvas itself — the document pixels stay untouched. --pdf-paper
+ * remains only as a legacy token; the engine no longer reads it.
  */
 :root[data-theme='lamplight'] {
     --surface: #120e0b;
-    --paper: #decfb6;
-    /* lighter warm cream — matches Image 2 look */
-    --pdf-paper: #decfb6;
-    /* IDENTICAL to --paper — no white flash */
+    /* Page tone AFTER the sunset wash: white paper under --page-tint lands
+       near #ebcdc3 — dusty rose-clay, warm without going yellow (the hue
+       sits at ~17°, terracotta family, not the old orange-yellow ~30°).
+       --paper sits a step deeper so the page backing frames the sheet.
+       Also the annotation-well tone, matching the page. */
+    --paper: #dfbba7;
+    /* The sunset wash, read by PdfViewport (.tint overlay, multiply) and
+       by bakeFace (turn faces, island previews). Presentation-only. */
+    --page-tint: rgb(208 138 112 / 0.42);
+    /* The reading-lamp glow (CSS-only .glow layer): strongest at the top
+       edge above the book, faded out before mid-page. Rose-amber to match
+       the terracotta wash. Multiply, so it warms without washing out ink. */
+    --page-glow: radial-gradient(120% 85% at 50% -12%, rgb(244 138 92 / 0.22), rgb(244 138 92 / 0) 62%);
+    /* Face backing behind the baked page image. */
+    --page-face-bg: #ebcdc3;
+    /* legacy token — the engine no longer reads it */
+    --pdf-paper: #e3cbbd;
     --ink: #e4d3bc;
     /* light ink on dark library surface */
     --ink-soft: #9c8974;
@@ -45,4 +69,19 @@
     --island-accent: #d98a43;
     --island-accent-soft: #ebb074;
     --island-shadow: 0 6px 22px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.6);
+}
+
+/* Book shell + input wells (see kindle.css). Restored in v41: some app
+   revisions read these tokens from the theme file rather than from
+   component defaults, and the v39/v40 rewrite of this file dropped them —
+   the library cover fell back to unstyled. */
+:root[data-theme='lamplight'] {
+  --field: #261e18;
+  --book-cover: linear-gradient(158deg, #261b13 0%, #17100b 52%, #0d0906 100%);
+  --book-cover-shadow: 0 30px 70px rgb(0 0 0 / 0.6), 0 6px 18px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(232 208 178 / 0.06);
+  --book-block: #2a1f15;
+  --book-block-shadow: 0 2px 10px rgb(0 0 0 / 0.45);
+  --book-edge-h: repeating-linear-gradient(180deg, #2e2218 0 2.5px, #241a10 2.5px 3.5px, #1a120a 3.5px 4.5px);
+  --book-edge-v: repeating-linear-gradient(90deg, #2e2218 0 2.5px, #241a10 2.5px 3.5px, #1a120a 3.5px 4.5px);
 } 

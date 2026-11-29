@@ -1,25 +1,52 @@
-/* Dark e-ink theme — true-black room, warm page sheet, one green accent.
+/* Dark e-ink theme — true-black room, dark-grey pages, one green accent.
  *
- * The PDF pipeline still renders the page the normal way: the engine
- * paints warm paper (--pdf-paper: #f4ecd8) and dark ink. PdfViewport's
- * canvas filter then inverts that image's luminance — a smart invert
- * (invert(1) hue-rotate(180deg), no grayscale/contrast/brightness) so
- * glyph anti-aliasing and colored content survive untouched — producing
- * a page that is near-black with off-white text.
+ * Night pages are BACK (v42) and tuned. The v40 removal was a misread of
+ * the feedback: the complaint was the MURKY first look, not the dark page
+ * itself — a white page blazing inside a black room is exactly what night
+ * reading should avoid. What actually looked bad live was v39's depth:
+ * invert(0.88) landed the paper at ~#1f, nearly the room's black, so the
+ * page boundary vanished and the inverted callout fills merged into it.
+ * The tuning below fixes both:
+ *   - invert(0.84) lands the paper at ~#2c — clearly lighter than the
+ *     room (#0e), so the sheet reads as a lit surface again;
+ *   - black text comes back at ~#e7 light grey — bright enough to read
+ *     without glare;
+ *   - saturate(1.25) (up from 1.15) pays the inversion's saturation tax
+ *     with interest, so green headings, teal boxes and the amber GATE
+ *     callouts keep their pop instead of going muddy;
+ *   - brightness(1.08) lifts the whole page a touch — fills sit a step
+ *     below the paper instead of blending into it.
+ * Hue-rotate(180deg) keeps every colored figure in its own hue family
+ * (the smart-invert trick); photos become negatives — the standard
+ * Kindle/Kobo dark-mode tradeoff. The same look is baked into turn faces
+ * and island previews at capture time (ReaderScreen bakeFace reads
+ * --page-filter / --page-face-bg), so every face matches the page it
+ * lands as. The engine still paints the document exactly as authored
+ * (white backing, original colors, device-resolution sharpness) — the
+ * treatment is presentation-only, on the page sheet. --pdf-paper remains
+ * only as a legacy token; the engine no longer reads it.
  *
  * Review feedback after the first Emerald Depth pass: the teal room was
  * too much — "the background should remain black". So surfaces are the
- * original neutral blacks again, and the page sheet stays visible the
- * quiet way: the room sits a step darker than the page bitmap, and
- * --shadow draws a faint hairline plus a soft drop shadow around the
- * sheet. The green is an ACCENT, not a surface color: it appears only
- * where the user acts — active rail/panel states, the current outline
- * row, island progress — never on backgrounds. The hue is sampled from
- * the approved theme-variants mock (Graphite variant): #33d094.
+ * original neutral blacks again, and the green is an ACCENT, not a
+ * surface color: it appears only where the user acts — active rail/panel
+ * states, the current outline row, island progress — never on
+ * backgrounds. The hue is sampled from the approved theme-variants mock
+ * (Graphite variant): #33d094.
  */
 :root[data-theme='dark'] {
   --surface: #0e0d0c;
-  --paper: #151413;
+  /* Page tone AFTER the sheet filter: white paper through
+     invert(0.84) → brightness(1.08) lands on ~#2c2c2c. --paper dresses
+     the page backing, the annotation wells and the turn faces, so they
+     all match the page. */
+  --paper: #2c2c2c;
+  /* The dark-page treatment, read by PdfViewport (.sheet filter) and by
+     bakeFace (turn faces, island previews). Presentation-only — the
+     engine never sees it. */
+  --page-filter: invert(0.84) hue-rotate(180deg) saturate(1.25) brightness(1.08);
+  /* Face backing behind the baked page image. */
+  --page-face-bg: #2c2c2c;
   --pdf-paper: #f4ecd8;
   --ink: #f2f2ee;
   --ink-soft: #a9a49c;
@@ -59,3 +86,19 @@
   --island-accent-soft: #6fe3b8;
   --island-shadow: 0 6px 22px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.55);
 }
+
+/* Book shell + input wells (see kindle.css). The room is black, so the
+   sheet edges are quiet charcoal lines instead of bright cream paper.
+   Restored in v41: some app revisions read these tokens from the theme
+   file rather than from component defaults, and the v39/v40 rewrite of
+   this file dropped them — the library cover fell back to unstyled. */
+:root[data-theme='dark'] {
+  --field: #151413;
+  --book-cover: linear-gradient(158deg, #221d17 0%, #15110d 52%, #0c0a08 100%);
+  --book-cover-shadow: 0 30px 70px rgb(0 0 0 / 0.55), 0 6px 18px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(244 236 216 / 0.08);
+  --book-block: #1d1b18;
+  --book-block-shadow: 0 2px 10px rgb(0 0 0 / 0.45);
+  --book-edge-h: repeating-linear-gradient(180deg, #34312c 0 2.5px, #26241f 2.5px 3.5px, #191714 3.5px 4.5px);
+  --book-edge-v: repeating-linear-gradient(90deg, #34312c 0 2.5px, #26241f 2.5px 3.5px, #191714 3.5px 4.5px);
+} 

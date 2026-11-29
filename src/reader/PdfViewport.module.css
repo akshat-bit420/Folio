@@ -9,15 +9,55 @@
 
 .canvas {
   display: block;
-  background: var(--paper);
-  /* No filter here on purpose: the base page must render exactly what the
-     engine painted, so text keeps its original sharpness in every theme.
-     The old blanket chain (grayscale + contrast(1.55) + brightness) crushed
-     the anti-aliased gray pixels that carry glyph edges and read as "low
-     resolution text". Each theme opts into its own treatment below — a new
-     theme that declares none of them simply shows the original page. */
-  /*2. mix blend mode*/
+  /* The canvas shows the bitmap exactly as the engine painted it — white
+     page backing, original colors, device-resolution sharpness. NO filter
+     and NO blend mode on the canvas itself: theme page-treatments live on
+     .sheet / .tint below, as presentation layers over untouched pixels, so
+     theme switches are instant and zoom re-renders stay crisp. */
+  background: #ffffff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Page treatment (v40). Themes MAY dress the page sheet, presentation- */
+/* only, over the engine's untouched pixels:                            */
+/*                                                                      */
+/*   lamplight — --page-tint (a warm multiply wash) + --page-glow (a    */
+/*               CSS-only sunset glow pouring from above the book) →    */
+/*               sunset-cream paper, black text, colors warmed but      */
+/*               never grayed.                                          */
+/*   dark      — neither (v40): dark room, page reads exactly as        */
+/*               authored. The v39 dark inversion is gone — inverted    */
+/*               callout fills turned heavy and murky live.             */
+/*   kindle    — neither: the pure light reading theme.                 */
+/*                                                                      */
+/* The filter hook stays on .sheet so canvas + text layer + annotations  */
+/* would transform together if a theme ever needs it; the tint and glow  */
+/* are multiply overlays above them. The AnnotationPopover stays         */
+/* OUTSIDE .sheet on purpose — it is reader UI, not page. A filter on    */
+/* .sheet also isolates the overlays' blending to the sheet. The turn    */
+/* faces and island previews bake the wash at capture time               */
+/* (ReaderScreen bakeFace reads --page-tint); the glow is subtle enough  */
+/* that faces skip it.                                                   */
+/* ------------------------------------------------------------------ */
+.sheet {
+  position: relative;
+  filter: var(--page-filter, none);
+}
+
+.tint {
+  position: absolute;
+  inset: 0;
   mix-blend-mode: multiply;
+  background: var(--page-tint, transparent);
+  pointer-events: none;
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: multiply;
+  background: var(--page-glow, none);
+  pointer-events: none;
 }
 
 /* .textLayer {
@@ -42,57 +82,12 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Kindle e-ink theme. The e-ink identity is luminance-only, so it     */
-/* keeps grayscale(100%) — that remaps color to gray without touching  */
-/* glyph geometry (black ink is unaffected). The old contrast(1.55)    */
-/* brightness(0.92) chain is gone: contrast > 1 snaps the anti-aliased */
-/* edge pixels of every glyph to pure black/white, which is exactly    */
-/* the "dull, low resolution" text this file used to produce.          */
-/* ------------------------------------------------------------------ */
-:global([data-theme='kindle']) .canvas {
-  filter: grayscale(100%);
-  mix-blend-mode: multiply;
-}
-
-/* ------------------------------------------------------------------ */
-/* Dark e-ink theme ("Emerald Depth"). The engine still paints warm    */
-/* paper + dark ink; this filter inverts the rendered page's luminance,*/
-/* turning the canvas into warm near-black paper with off-white text.  */
-/* It is a SMART invert now: invert(1) flips luminance and             */
-/* hue-rotate(180deg) rotates every hue back around the wheel, so      */
-/* colored content (links, charts, figures) keeps approximately its    */
-/* original hue instead of becoming gray mush. Grayscale, contrast and */
-/* the double brightness dimming are gone — they were flattening and   */
-/* crushing the text's anti-aliased edges. mix-blend-mode goes back to */
-/* normal — multiply over a dark page would push everything to black.  */
-/* ------------------------------------------------------------------ */
-:global([data-theme='dark']) .canvas {
-  filter: invert(1) hue-rotate(180deg);
-  mix-blend-mode: normal;
-}
-
-/* ------------------------------------------------------------------ */
-/* Lamplight — warm page, dark room. Zero-blue-light night that keeps  */
-/* content colors: the engine's warm cream page (--pdf-paper #decfb6)  */
-/* is shown as painted — NO filter, no invert, no grayscale — only the */
-/* multiply blend tints unpainted whites toward the theme's paper tone */
-/* (text and charts stay original). multiply must stay (not normal):   */
-/* without it the canvas whites would glare against the espresso room. */
-/* ------------------------------------------------------------------ */
-:global([data-theme='lamplight']) .canvas {
-  filter: none;
-  mix-blend-mode: multiply;
-  background: var(--paper);
-}
-
-/* ------------------------------------------------------------------ */
 /* Page-turn animation. Runs on the page container after the render    */
 /* pipeline has already switched pages, so it never delays painting.   */
 /*                                                                     */
-/* Deliberately 2D: translate + opacity only. The canvas below is a    */
-/* blend-mode (light) or 5-function-filter (dark) texture, so a        */
-/* perspective() rotateY() here forces a 3D re-rasterization of that   */
-/* subtree on every frame. On GPU-composited machines that is free,    */
+/* Deliberately 2D: translate + opacity only. The canvas below is an   */
+/* opaque bitmap texture, so a perspective() rotateY() here forces a   */
+/* 3D re-rasterization of that subtree on every frame. On GPU-composited machines that is free,    */
 /* but on machines without GPU acceleration the 280ms animation       */
 /* stretches into seconds of CPU churn — a slow melted tilt instead    */
 /* of a crisp flip. 2D translate + opacity are composited as a cached  */

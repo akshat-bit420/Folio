@@ -344,9 +344,13 @@ export function ReaderScreen() {
   const measureTurnSlot = (dir: 1 | -1) => {
     const book = bookRef.current
     if (!book) return null
+    // Match the canvas at ANY depth: since v39 the viewport wraps its canvas
+    // in a .sheet (the page-treatment layer), so the canvas is a grandchild
+    // of the slot instead of a direct child. The decorative siblings
+    // (cover/block/gutter/shades) contain no canvas at any depth.
     const pages = Array.from(book.children).filter(
       (el): el is HTMLElement =>
-        el instanceof HTMLElement && el.querySelector(':scope > canvas') !== null,
+        el instanceof HTMLElement && el.querySelector(':scope canvas') !== null,
     )
     if (pages.length === 0) return null
     const wrap = book.offsetParent as HTMLElement | null
@@ -369,31 +373,33 @@ export function ReaderScreen() {
     }
   }
 
-  // The theme look is baked into the face pixels at capture time instead of
-  // applied via CSS: a CSS filter on an element inside the flipper's 3D
-  // preserve-3d subtree is dropped by GPU compositors once the face flips
-  // past 90°, which flashed raw paper mid-turn. Same strings as
-  // PdfViewport.module.css, so the faces match the live pages exactly.
-  // Non-destructive only: contrast/grayscale/brightness chains crushed glyph
-  // anti-aliasing and made text read as low resolution. lamplight is 'none'
-  // because its live page has no filter either — the turning sheet must
-  // match the page it lands as. An unknown theme falls back to 'none'
-  // (original pixels), never to another theme's look.
-  const FACE_FILTERS: Record<string, string> = {
-    kindle: 'grayscale(100%)',
-    dark: 'invert(1) hue-rotate(180deg)',
-    lamplight: 'none',
-  }
-
+  // The page look (dark inversion, lamplight wash) is baked into the face
+  // pixels at capture time because a CSS filter inside the flipper's 3D
+  // preserve-3d subtree gets dropped by GPU compositors once the face flips
+  // past 90°. bakeFace reads the SAME two custom properties the live page
+  // uses (--page-filter on .sheet, --page-tint on .tint), so a face always
+  // matches the page it lands as, in every theme. Kindle sets neither, so
+  // faces stay exactly what the engine painted.
   const bakeFace = (source: HTMLCanvasElement, w: number, h: number): string => {
     const out = document.createElement('canvas')
     out.width = w
     out.height = h
     const ctx = out.getContext('2d')
     if (!ctx) return ''
-    const theme = document.documentElement.dataset.theme ?? 'kindle'
-    ctx.filter = FACE_FILTERS[theme] ?? 'none'
+    const rootStyle = getComputedStyle(document.documentElement)
+    const pageFilter = rootStyle.getPropertyValue('--page-filter').trim()
+    if (pageFilter && pageFilter !== 'none') ctx.filter = pageFilter
     ctx.drawImage(source, 0, 0, w, h)
+    ctx.filter = 'none'
+    const pageTint = rootStyle.getPropertyValue('--page-tint').trim()
+    if (pageTint && pageTint !== 'none' && pageTint !== 'transparent') {
+      // Same composite math as the live .tint overlay: multiply with the
+      // theme's alpha-carrying color.
+      ctx.globalCompositeOperation = 'multiply'
+      ctx.fillStyle = pageTint
+      ctx.fillRect(0, 0, w, h)
+      ctx.globalCompositeOperation = 'source-over'
+    }
     return out.toDataURL('image/png')
   }
 

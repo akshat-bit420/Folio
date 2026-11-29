@@ -144,37 +144,76 @@ export class PdfEngine {
     if (!this.doc) throw new Error('PDF is not open')
     const page = await this.doc.getPage(args.pageNumber)
     const viewport = page.getViewport({ scale: args.scale })
-    const outputScale = Math.min(window.devicePixelRatio || 1, 2)
+    // Render at the screen's actual pixel density: one bitmap pixel per
+    // DEVICE pixel, so glyph edges are as sharp as the browser's own PDF
+    // viewer. THE BLUR ROOT CAUSE (found in v43, after three packs of
+    // "device-resolution rendering" that never engaged): the side guard
+    // below was Math.min(1, …), which silently capped outputScale at 1 —
+    // every render was 1 bitmap pixel per CSS pixel, and any screen with
+    // fractional or >1 density (Windows 125%/150% scaling, retina, phones)
+    // upscaled the bitmap and read it as soft, "scaled down" text. Headless
+    // verification at dpr 1 was always 1:1, which is why the proof PNGs
+    // looked crisp while real machines did not. Now the guard only CLAMPS:
+    // density starts at rawDpr and shrinks solely to honour the 16384-side
+    // texture limit and the memory ceiling — never below what the screen
+    // needs unless the page is genuinely enormous.
+    const rawDpr = window.devicePixelRatio || 1
+    const rawPixels = viewport.width * viewport.height * rawDpr * rawDpr
+    const iOSCanvas =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    const MAX_BUFFER_PIXELS = iOSCanvas ? 33_554_432 : 67_108_864
+    const sideCeiling = Math.min(
+      rawDpr,
+      16384 / (viewport.width * rawDpr),
+      16384 / (viewport.height * rawDpr),
+    )
+    const outputScale = Math.min(
+      sideCeiling,
+      rawPixels <= MAX_BUFFER_PIXELS
+        ? rawDpr
+        : Math.max(1, rawDpr * Math.sqrt(MAX_BUFFER_PIXELS / rawPixels)),
+    )
     const canvas = args.canvas
 
-    // All drawing targets the buffer; the live canvas is only written by
-    // the final blit.
+    // All drawing targets the buffer; the live canvas BITMAP is only written
+    // by the final blit.
     const buffer = document.createElement('canvas')
-    buffer.width = Math.floor(viewport.width * outputScale)
-    buffer.height = Math.floor(viewport.height * outputScale)
+    // Round, never floor: the bitmap must carry every device pixel the CSS
+    // box will occupy. A floored bitmap at a fractional viewport loses the
+    // last device-pixel row/column and the compositor stretches the texture
+    // over the box — a sub-pixel resample that reads as mush on text.
+    buffer.width = Math.round(viewport.width * outputScale)
+    buffer.height = Math.round(viewport.height * outputScale)
 
     if (!args.deferResize) {
-      // Immediate resize keeps plain page changes and zooms instant — the
-      // clear it causes is masked there by the 2D flip-in cue over fast
-      // renders.
-      canvas.width = buffer.width
-      canvas.height = buffer.height
-      canvas.style.width = `${Math.floor(viewport.width)}px`
-      canvas.style.height = `${Math.floor(viewport.height)}px`
+      // Zooms re-render at a new scale: adopt the new CSS size right away so
+      // the layout is already correct (text layer, annotations and the page
+      // box all align to it), and KEEP the old bitmap — it stretches over the
+      // new box as a soft preview until the finished render blits. Resizing
+      // the live bitmap up front (the old behaviour) cleared the visible
+      // canvas and flashed blank paper for as long as the render took, which
+      // is exactly when renders are slowest (deep zooms). Turn-commit renders
+      // keep deferResize: the flip sheet covers the landing slot, and the
+      // exposed neighbour must not see a stretched stale page.
+      // The CSS size is the EXACT viewport size, never floored: the canvas
+      // bitmap and the laid-out box must agree to the device pixel or the
+      // compositor resamples (canvas 1:1 with the screen stays sharp; even a
+      // slight resample looks mushy under a theme filter). The text-layer
+      // container uses the same exact size, so spans sit exactly on glyphs.
+      canvas.style.width = `${viewport.width}px`
+      canvas.style.height = `${viewport.height}px`
     }
 
     const ctx = buffer.getContext('2d', { alpha: false })
     if (!ctx) throw new Error('Canvas is unavailable')
 
-    const rootStyle = getComputedStyle(document.documentElement)
-    const paper =
-      // --pdf-paper is the RAW canvas source color. Themes that invert the
-      // page (dark e-ink) keep it warm-light and let the canvas filter turn
-      // it into the dark page; --paper is the already-processed UI surface.
-      rootStyle.getPropertyValue('--pdf-paper').trim() ||
-      rootStyle.getPropertyValue('--paper').trim() ||
-      '#f4ecd8'
-    ctx.fillStyle = paper
+    // Fidelity: the page backing is plain white, like the browser's own PDF
+    // viewer. Themes dress the reader around the page (room, frame, toolbar)
+    // and never recolor the document itself. The old --pdf-paper fill baked
+    // each theme's tint (warm cream, sepia) into the canvas pixels, which the
+    // multiply blend then darkened further.
+    ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, buffer.width, buffer.height)
 
     const task = page.render({
@@ -193,8 +232,8 @@ export class PdfEngine {
       () => {
         canvas.width = buffer.width
         canvas.height = buffer.height
-        canvas.style.width = `${Math.floor(viewport.width)}px`
-        canvas.style.height = `${Math.floor(viewport.height)}px`
+        canvas.style.width = `${viewport.width}px`
+        canvas.style.height = `${viewport.height}px`
         const liveCtx = canvas.getContext('2d', { alpha: false })
         if (liveCtx) liveCtx.drawImage(buffer, 0, 0)
       },
@@ -228,8 +267,11 @@ export class PdfEngine {
     const textItems = textContent.items.filter((item) => 'str' in item && item.str !== '').length
 
     args.container.replaceChildren()
-    args.container.style.width = `${Math.floor(viewport.width)}px`
-    args.container.style.height = `${Math.floor(viewport.height)}px`
+    // Exact viewport size, matching the canvas (see renderPage): the text
+    // layer must sit on the same fractional box as the glyphs or highlight
+    // rectangles drift a pixel off the ink.
+    args.container.style.width = `${viewport.width}px`
+    args.container.style.height = `${viewport.height}px`
     args.container.style.setProperty('--total-scale-factor', String(args.scale))
 
     const layer = new TextLayer({
