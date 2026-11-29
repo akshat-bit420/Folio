@@ -203,8 +203,10 @@ export class PdfEngine {
     const MAX_BUFFER_PIXELS = iOSCanvas ? 33_554_432 : 67_108_864
     const sideCeiling = Math.min(
       rawDpr,
-      16384 / (viewport.width * rawDpr),
-      16384 / (viewport.height * rawDpr),
+      // 16384 / (viewport.width * rawDpr),
+      // 16384 / (viewport.height * rawDpr),
+      16384 / viewport.width,
+      16384 / viewport.height,
     )
     const outputScale = Math.min(
       sideCeiling,
