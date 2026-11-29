@@ -26,6 +26,16 @@
 
 .pageWrap {
   position: relative;
+  /* Grow WITH the book instead of staying pinned to the stage width. A
+     centred flex child that is wider than its container overflows BOTH
+     sides, and the left overflow sits before the stage's scroll origin, so
+     it can never be scrolled to — zooming in clipped the left cover and the
+     only way to see it was to zoom back out. Sizing the wrapper to its
+     content (and never narrower than the stage) keeps the book centred in
+     the wrapper while making the whole thing a real, scrollable box: the
+     left edge stays at scrollLeft 0 and the right edge is reachable. */
+  width: max-content;
+  min-width: 100%;
   min-height: 100svh;
   display: flex;
   align-items: flex-start;
@@ -38,11 +48,15 @@
    auto-fit subtracts them from the measured stage box. The two sheets meet
    at the spine (gap 0); the book shell below wraps them. min-height (not
    height) keeps the wrapper growable, so zooming past the fit scrolls
-   naturally instead of clipping the pages. */
+   naturally instead of clipping the pages.
+   The 28px side padding is deliberately >= the 26px cover overhang: when
+   zoom pushes the book past the stage the wrapper is left-anchored, and
+   anything left of the padding would fall outside the scroll origin and be
+   unreachable. */
 .pageWrapSpread {
   align-items: center;
   gap: 0;
-  padding: 32px 16px 20px;
+  padding: 32px 28px 20px;
 }
 
 /* ------------------------------------------------------------------ */

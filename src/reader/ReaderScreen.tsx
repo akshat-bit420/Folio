@@ -49,7 +49,7 @@ const SPREAD_MIN_SCALE = 0.25
 // Padding + gutter of the spread layout. MUST stay in sync with
 // .pageWrapSpread / .bookCover in ReaderScreen.module.css — the auto-fit
 // subtracts them from the measured stage box.
-const SPREAD_PAD_X = 84 // 16px left + 16px right wrap padding + 26px cover overhang each side
+const SPREAD_PAD_X = 108 // 28px left + 28px right wrap padding + 26px cover overhang each side
 const SPREAD_PAD_Y = 96 // 32px top + 20px bottom wrap padding + 18px top / 26px bottom cover overhang
 // Cover-first fit: the spread targets this share of the stage WIDTH even
 // when that overflows the height a little (see fitSpread), but never grows
