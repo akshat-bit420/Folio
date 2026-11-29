@@ -18,13 +18,18 @@
  *     below the paper instead of blending into it.
  * Hue-rotate(180deg) keeps every colored figure in its own hue family
  * (the smart-invert trick); photos become negatives — the standard
- * Kindle/Kobo dark-mode tradeoff. The same look is baked into turn faces
- * and island previews at capture time (ReaderScreen bakeFace reads
- * --page-filter / --page-face-bg), so every face matches the page it
- * lands as. The engine still paints the document exactly as authored
- * (white backing, original colors, device-resolution sharpness) — the
- * treatment is presentation-only, on the page sheet. --pdf-paper remains
- * only as a legacy token; the engine no longer reads it.
+ * Kindle/Kobo dark-mode tradeoff. Since v44 the transform is BAKED into
+ * the page bitmap by the engine (ctx.filter in the render blit) instead of
+ * sitting as a live CSS filter on .sheet: a live filter rasterizes the
+ * sheet layer and reads fuzzy (the "beat up" text report), and it
+ * re-rasterizes on every zoom, while a baked bitmap composites 1:1 exactly
+ * like the unfiltered themes and re-bakes at full density on every
+ * re-render. Turn faces and island previews draw those already-baked
+ * pixels raw, so every face matches the page it lands as. The document is
+ * still rendered exactly as authored (white backing, original colors,
+ * device-resolution sharpness) — the token only re-tones the finished
+ * pixels for night. --pdf-paper remains only as a legacy token; the
+ * engine no longer reads it.
  *
  * Review feedback after the first Emerald Depth pass: the teal room was
  * too much — "the background should remain black". So surfaces are the
@@ -41,9 +46,15 @@
      the page backing, the annotation wells and the turn faces, so they
      all match the page. */
   --paper: #2c2c2c;
-  /* The dark-page treatment, read by PdfViewport (.sheet filter) and by
-     bakeFace (turn faces, island previews). Presentation-only — the
-     engine never sees it. */
+  /* The dark-page treatment. Since v44 the ENGINE bakes this into the page
+     bitmap itself at render time (ctx.filter in the PdfEngine blit), and
+     the sheet drops its live filter ([data-page-baked]) — a baked bitmap
+     composites 1:1 and stays sharp at every zoom, where a live CSS filter
+     rasterized the sheet layer fuzzy and re-rastered on each zoom. The
+     token stays the single source of truth: on browsers without ctx.filter
+     the live .sheet filter remains as the fallback and bakeFace applies
+     the token itself. Presentation-only — the document is rendered exactly
+     as authored; this value only re-tones the finished pixels for night. */
   --page-filter: invert(0.84) hue-rotate(180deg) saturate(1.25) brightness(1.08);
   /* Face backing behind the baked page image. */
   --page-face-bg: #2c2c2c;

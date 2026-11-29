@@ -12,6 +12,11 @@ type PdfViewportProps = {
   engine: PdfEngine
   pageNumber: number
   scale: number
+  /* Since v44 the page bitmap carries the theme's page transform (dark
+     mode's baked inversion) in its pixels — a theme switch MUST re-render,
+     or the page keeps showing the previous theme's bake. The reader passes
+     the active theme id; it keys the render effect below. */
+  theme: string
   highlights: Highlight[]
   annotations: Annotation[]
   activeAnnotationId: string | null
@@ -48,6 +53,7 @@ export function PdfViewport({
   engine,
   pageNumber,
   scale,
+  theme,
   highlights,
   annotations,
   activeAnnotationId,
@@ -251,7 +257,7 @@ export function PdfViewport({
         textTaskRef.current = null
       }
     }
-  }, [engine, pageNumber, scale])
+  }, [engine, pageNumber, scale, theme])
 
   // Subtle page-turn cue whenever the displayed page changes. Purely
   // cosmetic: it animates the page container after the render pipeline has

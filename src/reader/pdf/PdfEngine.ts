@@ -15,6 +15,39 @@ import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&inline'
 
 GlobalWorkerOptions.workerPort = new PdfWorker()
 
+/** The theme's page-transform token (--page-filter), or '' when the theme
+ * sets none. Dark mode defines the inversion; kindle/lamplight don't
+ * (lamplight warms the page through the multiply tint overlay instead,
+ * which never touches bitmap sharpness). */
+export function activePageFilter(): string {
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue('--page-filter')
+    .trim()
+  return value && value !== 'none' ? value : ''
+}
+
+/** Whether this browser supports ctx.filter (the bake path). When true, the
+ * engine bakes --page-filter into the page bitmap itself at render time and
+ * the sheet drops its live CSS filter ([data-page-baked] in the module css)
+ * — a baked bitmap composites 1:1 exactly like the unfiltered themes, while
+ * a live CSS filter rasterizes the sheet layer and reads fuzzy. When false,
+ * the sheet keeps the live filter as the fallback and bakeFace applies the
+ * transform itself. */
+export const PAGE_FILTER_BAKED = (() => {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!ctx) return false
+    // Assign-and-see: browsers without ctx.filter ignore the assignment and
+    // keep 'none'. Chromium normalizes the serialized value ('invert(100%)'
+    // for 'invert(1)'), so comparing against the assigned string is NOT a
+    // valid check — only "did the property change away from none".
+    ctx.filter = 'invert(1)'
+    return ctx.filter !== 'none' && ctx.filter !== ''
+  } catch {
+    return false
+  }
+})()
+
 export type PageSize = {
   width: number
   height: number
@@ -140,6 +173,11 @@ export class PdfEngine {
      * until the finished render is blitted in one operation, so a slow
      * render costs a late content swap, never a flash of blank paper. */
     deferResize?: boolean
+    /** Bake the theme's page transform (--page-filter) into the bitmap.
+     * Default true: reader pages carry the theme's night look in their
+     * pixels. Library covers pass false — a cover is the document itself,
+     * not a themed snapshot, and imports can happen in any theme. */
+    bakeTransform?: boolean
   }): Promise<RenderTask> {
     if (!this.doc) throw new Error('PDF is not open')
     const page = await this.doc.getPage(args.pageNumber)
@@ -235,7 +273,28 @@ export class PdfEngine {
         canvas.style.width = `${viewport.width}px`
         canvas.style.height = `${viewport.height}px`
         const liveCtx = canvas.getContext('2d', { alpha: false })
-        if (liveCtx) liveCtx.drawImage(buffer, 0, 0)
+        if (liveCtx) {
+          // Bake the theme's page transform (dark mode's inversion) into the
+          // BITMAP here, once, at render resolution — inside the same single
+          // blit that swaps the page in. A live CSS filter on .sheet
+          // rasterizes the sheet layer and reads fuzzy (worst on dense
+          // scripts), and it re-rasterizes on every zoom; a baked bitmap
+          // composites 1:1 exactly like the unfiltered themes, and every
+          // re-render (page change, zoom, THEME SWITCH) re-bakes at the new
+          // density, so zoomed quality is purely bitmap quality. Browsers
+          // without ctx.filter skip the bake and keep the live .sheet
+          // filter as the fallback ([data-page-baked] is never set).
+          const token = args.bakeTransform === false ? '' : activePageFilter()
+          if (token && PAGE_FILTER_BAKED) {
+            liveCtx.filter = token
+            liveCtx.drawImage(buffer, 0, 0)
+            liveCtx.filter = 'none'
+            canvas.parentElement?.setAttribute('data-page-baked', 'true')
+          } else {
+            liveCtx.drawImage(buffer, 0, 0)
+            canvas.parentElement?.removeAttribute('data-page-baked')
+          }
+        }
       },
       () => {
         // Cancelled or failed: keep the previous page's pixels.
@@ -291,7 +350,10 @@ export class PdfEngine {
   async renderCoverBlob(): Promise<Blob | null> {
     if (!this.doc) return null
     const canvas = document.createElement('canvas')
-    const task = await this.renderPage({ pageNumber: 1, canvas, scale: 0.35 })
+    // bakeTransform: false — the library cover is the document itself, not a
+    // themed snapshot; imports can happen in dark mode and the grid must not
+    // fill up with inverted negatives.
+    const task = await this.renderPage({ pageNumber: 1, canvas, scale: 0.35, bakeTransform: false })
     await task.promise
     return new Promise((resolve) => {
       canvas.toBlob((blob) => resolve(blob), 'image/png')
@@ -305,4 +367,4 @@ export class PdfEngine {
       this.doc = null
     }
   }
-} 
+}

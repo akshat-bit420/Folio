@@ -20,7 +20,7 @@ import { nowIso, percentForPage } from '../utils/time'
 import { AnnotationComposer } from './AnnotationComposer'
 import { AnnotationPopover } from './AnnotationPopover'
 import { OutlinePanel } from './OutlinePanel'
-import { PdfEngine, type OutlineEntry } from './pdf/PdfEngine'
+import { PdfEngine, PAGE_FILTER_BAKED, type OutlineEntry } from './pdf/PdfEngine'
 import { PdfViewport } from './PdfViewport'
 import { buildPdfSequence, indexForPdfPage, pdfPageAt } from './readingSequence'
 import { ReaderIsland } from './ReaderIsland'
@@ -380,6 +380,12 @@ export function ReaderScreen() {
   // uses (--page-filter on .sheet, --page-tint on .tint), so a face always
   // matches the page it lands as, in every theme. Kindle sets neither, so
   // faces stay exactly what the engine painted.
+  // Since v44 the ENGINE bakes --page-filter into the page bitmap itself
+  // (ctx.filter in the blit — see PdfEngine), so the source pixels already
+  // carry the inversion and the face draws them RAW; applying the filter
+  // here again would invert twice. Only the no-ctx.filter fallback (engine
+  // blitted raw, the live .sheet filter is doing the work on screen) still
+  // applies the token here.
   const bakeFace = (source: HTMLCanvasElement, w: number, h: number): string => {
     const out = document.createElement('canvas')
     out.width = w
@@ -387,8 +393,10 @@ export function ReaderScreen() {
     const ctx = out.getContext('2d')
     if (!ctx) return ''
     const rootStyle = getComputedStyle(document.documentElement)
-    const pageFilter = rootStyle.getPropertyValue('--page-filter').trim()
-    if (pageFilter && pageFilter !== 'none') ctx.filter = pageFilter
+    if (!PAGE_FILTER_BAKED) {
+      const pageFilter = rootStyle.getPropertyValue('--page-filter').trim()
+      if (pageFilter && pageFilter !== 'none') ctx.filter = pageFilter
+    }
     ctx.drawImage(source, 0, 0, w, h)
     ctx.filter = 'none'
     const pageTint = rootStyle.getPropertyValue('--page-tint').trim()
@@ -1015,6 +1023,7 @@ export function ReaderScreen() {
       engine={engineRef.current}
       pageNumber={page}
       scale={scale}
+      theme={theme}
       highlights={highlights}
       annotations={annotations}
       activeAnnotationId={activeAnnotationId}

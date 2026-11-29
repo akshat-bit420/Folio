@@ -25,23 +25,34 @@
 /*               CSS-only sunset glow pouring from above the book) →    */
 /*               sunset-cream paper, black text, colors warmed but      */
 /*               never grayed.                                          */
-/*   dark      — neither (v40): dark room, page reads exactly as        */
-/*               authored. The v39 dark inversion is gone — inverted    */
-/*               callout fills turned heavy and murky live.             */
-/*   kindle    — neither: the pure light reading theme.                 */
+/*   dark      — filter baked into the bitmap (v44): the engine applies   */
+/*               --page-filter once, at render resolution, inside the     */
+/*               blit; the sheet carries NO live filter (a live CSS       */
+/*               filter rasterizes the layer and reads fuzzy). Browsers   */
+/*               without ctx.filter keep the live filter below.           */
+/*   kindle    — neither: the pure light reading theme.                   */
 /*                                                                      */
-/* The filter hook stays on .sheet so canvas + text layer + annotations  */
-/* would transform together if a theme ever needs it; the tint and glow  */
-/* are multiply overlays above them. The AnnotationPopover stays         */
-/* OUTSIDE .sheet on purpose — it is reader UI, not page. A filter on    */
-/* .sheet also isolates the overlays' blending to the sheet. The turn    */
-/* faces and island previews bake the wash at capture time               */
-/* (ReaderScreen bakeFace reads --page-tint); the glow is subtle enough  */
-/* that faces skip it.                                                   */
+/* The filter hook stays on .sheet only as the no-ctx.filter fallback,   */
+/* and so canvas + text layer + annotations would transform together if  */
+/* a theme ever needs it; the tint and glow are multiply overlays above  */
+/* them. The AnnotationPopover stays OUTSIDE .sheet on purpose — it is  */
+/* reader UI, not page. A filter on .sheet also isolates the overlays'  */
+/* blending to the sheet. The turn faces and island previews bake the   */
+/* wash at capture time (ReaderScreen bakeFace reads --page-tint); the  */
+/* glow is subtle enough that faces skip it.                            */
 /* ------------------------------------------------------------------ */
 .sheet {
   position: relative;
   filter: var(--page-filter, none);
+}
+
+/* The engine baked the transform into the bitmap itself — a live filter
+   here would apply it a SECOND time. Drop it and composite the finished
+   pixels 1:1, exactly like the unfiltered themes. Only set when ctx.filter
+   works (see PdfEngine PAGE_FILTER_BAKED); without it the attribute never
+   appears and the live filter above remains the fallback. */
+.sheet[data-page-baked='true'] {
+  filter: none;
 }
 
 .tint {
