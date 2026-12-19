@@ -38,13 +38,20 @@ Most browser PDF viewers show a scrolling strip of pages. Folio shows a **book**
 
 ## Screenshots
 
-| Library | Reader (two-page spread) |
-| :---: | :---: |
-| <img src="docs/screenshots/library.png" alt="Library" width="420"> | <img src="docs/screenshots/reader-spread.png" alt="Reader" width="420"> |
+### The reader
+<p align="center">
+  <img src="docs/screenshots/hero.png" alt="Two-page spread reader" width="100%">
+</p>
 
-| Themes | Highlights and notes |
-| :---: | :---: |
-| <img src="docs/screenshots/themes.png" alt="Three themes" width="420"> | <img src="docs/screenshots/annotations.png" alt="Annotations" width="420"> |
+### Three themes
+<p align="center">
+  <img src="docs/screenshots/themes.png" alt="Kindle, Dark e-ink and Lamplight themes" width="100%">
+</p>
+
+### Highlights and notes
+<p align="center">
+  <img src="docs/screenshots/annotations.png" alt="Highlighting a passage and adding a note" width="100%">
+</p>
 
 ## Getting started
 
