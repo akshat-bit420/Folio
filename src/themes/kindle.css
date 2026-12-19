@@ -1,62 +1,103 @@
+/* E-Ink Paper (theme id 'kindle', renamed v45) — a real e-ink device
+ * rendered on a normal screen.
+ *
+ * v45.3 user fix: the app surfaces went back to LIGHT paper — the dark
+ * "room" read as a page background with dark ink on it (ink on surface
+ * was 1.45:1, unreadable) and the user called it: page background must
+ * be the light paper tone (#d6d3c6), cards a step lighter (#ddd9ce),
+ * ink stays dark. The device look now lives in the book shell and the
+ * bezel island, not in room-colored backgrounds. Full contrast audit
+ * (scripts/contrast_audit.mjs): every text × surface pair ≥ 4.5:1.
+ *
+ * v45.1 retune, from the on-machine feedback: the first cut washed the
+ * page to #d6d3c6 and read as "a bit gray, normal paper" — a uniformly
+ * darkened page loses the thing that makes a screen read as e-ink.
+ * Real e-ink is a LIGHT paper (#e8e6dd, Carta-style off-white with the
+ * faintest warm-grey cast) under near-black ink — the DEVICE look comes
+ * from the high paper/ink contrast plus the flat matte bezel chrome,
+ * not from a grey page. So the wash lightened by two steps and the
+ * room deepened one step to frame the screen.
+ *
+ * Page treatment: the SAME multiply pipeline lamplight proved (v43).
+ * The engine renders the document exactly as authored (white backing,
+ * original colors, device-resolution sharpness); --page-tint is a
+ * multiply wash over the finished pixels: white × rgb(200 196 174 /
+ * 0.42) lands on exactly #e8e6dd — the e-ink paper white — while black
+ * text × anything stays black, so text is as crisp as the unfiltered
+ * page. The wash is baked into turn faces and island previews at
+ * capture time (ReaderScreen bakeFace reads --page-tint). Caveat from
+ * the sample review, accepted: PDF text renders pure black (the mock's
+ * softer graphite ink would need a filter) — at this lighter paper the
+ * contrast reads sharp-device, not harsh. Colored figures stay
+ * colored — multiply warms them slightly, it never grays them.
+ * No glow layer — a frontlight-off device doesn't pour light. No
+ * shadows anywhere — flat 1px borders only, like a device bezel.
+ * --pdf-paper remains only as a legacy token; the engine no longer
+ * reads it.
+ */
 :root,
 [data-theme='kindle'] {
-  --surface: #e9e1d2;
-  --paper: #f4ecd8;
-  /* Raw canvas source color the PDF engine paints with. Kept separate from
-     --paper so the dark theme can keep it warm-light and let the canvas
-     filter invert it into the dark page, while UI surfaces use --paper. */
-  --pdf-paper: #f4ecd8;
-  --ink: #3a3228;
-  --ink-soft: #6f6558;
-  --chrome: #efe6d5;
-  --chrome-hover: #dfd2b8;
-  --border: rgb(58 50 40 / 0.12);
-  --border-strong: rgb(58 50 40 / 0.2);
-  --progress: #b45309;
-  --progress-track: rgb(58 50 40 / 0.1);
-  --highlight: rgb(245 158 11 / 0.48);
-  --annotation: #b45309;
-  --annotation-wash: rgb(217 119 6 / 0.28);
-  --accent-active: #b45309;
-  --accent-active-bg: rgb(180 83 9 / 0.16);
-  --accent-active-border: rgb(180 83 9 / 0.4);
-  --bookmark-active: #9f1239;
-  --bookmark-active-bg: rgb(159 18 57 / 0.14);
-  --hint: rgb(58 50 40 / 0.72);
-  --danger: #8a4a3a;
-  --shadow: 0 1px 2px rgb(58 50 40 / 0.06);
-  --font-ui: 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Palatino Linotype', Palatino, 'Iowan Old Style', Georgia, serif;
+  --surface: #d6d3c6;
+  /* Page tone AFTER the wash: white paper × rgb(200 196 174 / 0.42)
+     lands on exactly #e8e6dd. --paper dresses the page backing, the
+     annotation wells and the turn faces, so they all match the page. */
+  --paper: #e8e6dd;
+  /* The e-ink paper wash (multiply, baked into faces/previews). */
+  --page-tint: rgb(200 196 174 / 0.42);
+  /* Face backing behind the baked page image. */
+  --page-face-bg: #e8e6dd;
+  /* legacy token — the engine no longer reads it */
+  --pdf-paper: #e8e6dd;
+  --ink: #33322d;
+  --ink-soft: #57554e;
+  --chrome: #ddd9ce;
+  --chrome-hover: #cfccc0;
+  --border: rgb(51 50 45 / 0.22);
+  --border-strong: rgb(51 50 45 / 0.32);
+  --progress: #3a3934;
+  --progress-track: rgb(51 50 45 / 0.14);
+  --highlight: rgb(58 57 52 / 0.28);
+  --annotation: #3a3934;
+  --annotation-wash: rgb(58 57 52 / 0.24);
+  --accent-active: #33322d;
+  --accent-active-bg: rgb(51 50 45 / 0.12);
+  --accent-active-border: rgb(51 50 45 / 0.35);
+  --bookmark-active: #55534c;
+  --bookmark-active-bg: rgb(85 83 76 / 0.18);
+  --hint: rgb(51 50 45 / 0.78);
+  --danger: #6e4a3c;
+  /* Flat: a device bezel has edges, not elevation. */
+  --shadow: 0 0 0 1px rgb(51 50 45 / 0.18);
+  --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Newsreader Variable', 'Palatino Linotype', Palatino, Georgia, serif;
 }
 
-/* The droplet island — deliberately NOT chrome-on-paper. The page stays
-   matte warm sepia; the island is the one cool, device-like chip on screen,
-   with its own scheme: deep slate-teal body, warm paper text, and a brass
-   accent that echoes the page amber without copying it. */
+/* The island — the device's bezel chip: matte aluminium, graphite ink,
+   monochrome accent. Flat like everything else on the device. */
 :root,
 [data-theme='kindle'] {
-  --island-bg: rgb(31 41 44 / 0.93);
-  --island-border: rgb(12 20 22 / 0.4);
-  --island-ink: #f1e9d7;
-  --island-ink-soft: rgb(241 233 215 / 0.6);
-  --island-track: rgb(241 233 215 / 0.22);
-  --island-sep: rgb(241 233 215 / 0.16);
-  --island-hover-bg: rgb(241 233 215 / 0.1);
-  --island-accent: #d9a45f;
-  --island-accent-soft: #eec084;
-  --island-shadow: 0 6px 22px rgb(20 28 30 / 0.3), 0 1px 3px rgb(20 28 30 / 0.35);
+  --island-bg: rgb(221 217 206 / 0.96);
+  --island-border: rgb(51 50 45 / 0.28);
+  --island-ink: #33322d;
+  --island-ink-soft: rgb(51 50 45 / 0.76);
+  --island-track: rgb(51 50 45 / 0.2);
+  --island-sep: rgb(51 50 45 / 0.16);
+  --island-hover-bg: rgb(51 50 45 / 0.08);
+  --island-accent: #33322d;
+  --island-accent-soft: #55534c;
+  --island-shadow: 0 0 0 1px rgb(51 50 45 / 0.2);
 }
 
-/* Book shell + input wells. Components read these tokens only; they never
-   branch on data-theme, so a new theme just fills in this block. */
+/* Book shell + input wells. The "leather" is the device shell: matte
+   aluminium, flat grey page edges, one hairline of shadow. */
 :root,
 [data-theme='kindle'] {
-  --field: #f4ecd8;
-  --book-cover: linear-gradient(158deg, #3a2d20 0%, #241a10 52%, #170f07 100%);
-  --book-cover-shadow: 0 30px 70px rgb(0 0 0 / 0.42), 0 6px 18px rgb(0 0 0 / 0.3),
-    inset 0 1px 0 rgb(244 236 216 / 0.12);
-  --book-block: #e8e0cb;
-  --book-block-shadow: 0 2px 10px rgb(0 0 0 / 0.28);
-  --book-edge-h: repeating-linear-gradient(180deg, #f6f1e2 0 2.5px, #cfc6ae 2.5px 3.5px, #ab9f83 3.5px 4.5px);
-  --book-edge-v: repeating-linear-gradient(90deg, #f6f1e2 0 2.5px, #cfc6ae 2.5px 3.5px, #ab9f83 3.5px 4.5px);
+  --field: #cdcac0;
+  --book-cover: linear-gradient(158deg, #8e8b84 0%, #7d7a72 52%, #6e6b64 100%);
+  --book-cover-shadow: 0 26px 60px rgb(0 0 0 / 0.35), 0 6px 16px rgb(0 0 0 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --book-block: #c9c6bb;
+  --book-block-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+  --book-edge-h: repeating-linear-gradient(180deg, #e6e3da 0 2.5px, #c6c3b8 2.5px 3.5px, #a8a599 3.5px 4.5px);
+  --book-edge-v: repeating-linear-gradient(90deg, #e6e3da 0 2.5px, #c6c3b8 2.5px 3.5px, #a8a599 3.5px 4.5px);
 } 

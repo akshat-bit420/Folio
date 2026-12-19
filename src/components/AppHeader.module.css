@@ -1,81 +1,121 @@
-.header {
+/* The app header bar (Phase 1, per the library mock). Every color comes
+   from the theme tokens — no mock literals — so the same bar reads as
+   paper chrome in E-Ink Paper, a cream bezel in Sepia and dark chrome in
+   Midnight. */
+.bar {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 22px 40px 6px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
-  padding: 22px 0 18px;
+  gap: 14px 26px;
 }
 
 .wordmark {
-  appearance: none;
-  border: none;
-  background: transparent;
-  padding: 0;
-  font: 22px/1 var(--font-display);
-  letter-spacing: 0.04em;
+  font: 600 21px/1.2 var(--font-display);
   color: var(--ink);
-  cursor: pointer;
+  letter-spacing: 0.01em;
 }
 
 .nav {
   display: flex;
-  gap: 16px;
+  gap: 4px;
 }
 
-.link {
-  appearance: none;
-  border: none;
+.pill {
+  padding: 7px 15px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: transparent;
-  padding: 0;
-  font: 13px/1.2 var(--font-ui);
   color: var(--ink-soft);
+  font: 500 13px/1.3 var(--font-ui);
   cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
 }
 
-.active {
+.pill:hover {
+  color: var(--ink);
+  background: var(--accent-active-bg);
+}
+
+.pillOn {
+  background: var(--chrome);
+  border-color: var(--border-strong);
   color: var(--ink);
 }
 
-.tools {
+.pillOn:hover {
+  background: var(--chrome);
+}
+
+.right {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
 .search {
-  width: 160px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  min-width: 240px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--chrome);
+  color: var(--ink-soft);
+}
+
+.search:focus-within {
+  border-color: var(--accent-active-border);
+  color: var(--ink);
+}
+
+.searchIcon {
+  flex: none;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
   border: none;
-  border-bottom: 1px solid var(--border-strong);
   background: transparent;
   color: var(--ink);
   font: 13px/1.4 var(--font-ui);
-  padding: 4px 0;
-}
-
-.search:focus {
   outline: none;
 }
 
-.file {
-  display: none;
+.searchInput::placeholder {
+  color: var(--ink-soft);
 }
 
-.importBtn {
-  appearance: none;
-  border: 1px solid var(--border-strong);
-  background: transparent;
-  color: var(--ink);
-  font: 12px/1.2 var(--font-ui);
-  letter-spacing: 0.04em;
-  padding: 7px 12px;
+.kbd {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--ink-soft);
+  font: 500 10.5px/1.4 var(--font-ui);
+}
+
+.add {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent-active);
+  color: var(--paper);
+  font: 600 13px/1.3 var(--font-ui);
   cursor: pointer;
 }
 
-.importBtn:hover:not(:disabled) {
-  background: var(--chrome-hover);
+.add:hover {
+  filter: brightness(1.08);
 }
 
-.importBtn:disabled {
-  opacity: 0.5;
+.add:disabled {
+  opacity: 0.6;
   cursor: default;
-}
+} 

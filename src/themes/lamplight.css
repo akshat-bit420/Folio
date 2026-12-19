@@ -1,87 +1,99 @@
-/* Lamplight — dark room, sunset pages.
+/* Sepia (theme id 'lamplight', renamed v45) — dark room, coffee pages,
+ * book-story amber.
  *
- * Dark espresso room with brown leather book edges. The page IS themed
- * here (v40, stronger than v39; retuned in v43): two presentation layers
- * over untouched engine pixels. --page-tint is a dusty terracotta multiply
- * wash — rose-clay warmth, deliberately NOT yellow — that turns the paper
- * dusty sunset-rose while text stays black and crisp and every colored
- * figure keeps its hue (multiply warms colors; it never grays or scrambles
- * them the way the old sepia filter did). --page-glow is a CSS-only gradient
- * layer that pours lamplight from above the book, like a reading lamp
- * hanging over the desk. The engine paints the document exactly as
- * authored (white backing, original colors, device-resolution sharpness);
- * the wash is also baked into turn faces and island previews at capture
- * time (ReaderScreen bakeFace reads --page-tint). No filter and no blend
- * on the canvas itself — the document pixels stay untouched. --pdf-paper
- * remains only as a legacy token; the engine no longer reads it.
+ * v45.1 retune, from the on-machine feedback: the cream #f3ead8 page
+ * sat too pale against the espresso room — "just off white". The page
+ * now carries the coffee shade: white × rgb(198 157 86 / 0.42) lands
+ * on exactly #e7d6b8, a proper coffee-tan paper that compliments the
+ * dark background instead of floating over it, while black text ×
+ * anything stays black and crisp (multiply is still the best case for
+ * sharp text). Accents stay in book-story's YellowTheme family (#845415
+ * primary on the cream island, its lighter chrome sibling #d9a15c for
+ * dark surfaces). The room keeps lamplight's deep-warm brown (#372c20
+ * from the sample) — this is still the long-evening-reading theme.
+ *
+ * v45.3 contrast audit: --ink-soft lightened to #ab987f (4.21 → 4.62:1
+ * on the room), solid accent surfaces darkened to the island amber
+ * #845415 (cream button text was 1.60:1 on #d9a15c, now 5.72:1),
+ * danger lightened for the dark room, island soft ink raised to 0.8.
+ *
+ * Page treatment, unchanged mechanism (v43, multiply): the engine
+ * renders the document exactly as authored; --page-tint is a multiply
+ * wash over the finished pixels, baked into turn faces and island
+ * previews at capture time (ReaderScreen bakeFace reads --page-tint).
+ * --page-glow stays: a deeper coffee-amber lamp pouring from above the
+ * book. No filter and no blend on the canvas itself — the document
+ * pixels stay untouched. --pdf-paper remains only as a legacy token;
+ * the engine no longer reads it.
  */
 :root[data-theme='lamplight'] {
-    --surface: #120e0b;
-    /* Page tone AFTER the sunset wash: white paper under --page-tint lands
-       near #ebcdc3 — dusty rose-clay, warm without going yellow (the hue
-       sits at ~17°, terracotta family, not the old orange-yellow ~30°).
-       --paper sits a step deeper so the page backing frames the sheet.
-       Also the annotation-well tone, matching the page. */
-    --paper: #dfbba7;
-    /* The sunset wash, read by PdfViewport (.tint overlay, multiply) and
+    --surface: #372c20;
+    /* Page tone AFTER the coffee wash: white paper × rgb(198 157 86 /
+       0.42) lands on exactly #e7d6b8 — the coffee-tan sepia paper.
+       --paper dresses the page backing, the annotation wells and the
+       turn faces, so they all match the page. */
+    --paper: #e7d6b8;
+    /* The coffee wash, read by PdfViewport (.tint overlay, multiply) and
        by bakeFace (turn faces, island previews). Presentation-only. */
-    --page-tint: rgb(208 138 112 / 0.42);
-    /* The reading-lamp glow (CSS-only .glow layer): strongest at the top
-       edge above the book, faded out before mid-page. Rose-amber to match
-       the terracotta wash. Multiply, so it warms without washing out ink. */
-    --page-glow: radial-gradient(120% 85% at 50% -12%, rgb(244 138 92 / 0.22), rgb(244 138 92 / 0) 62%);
+    --page-tint: rgb(198 157 86 / 0.42);
+    /* The reading-lamp glow (CSS-only .glow layer), coffee-amber to
+       match the new paper. Multiply — warms without washing out ink. */
+    --page-glow: radial-gradient(120% 85% at 50% -12%, rgb(214 156 84 / 0.18), rgb(214 156 84 / 0) 62%);
     /* Face backing behind the baked page image. */
-    --page-face-bg: #ebcdc3;
+    --page-face-bg: #e7d6b8;
     /* legacy token — the engine no longer reads it */
-    --pdf-paper: #e3cbbd;
-    --ink: #e4d3bc;
+    --pdf-paper: #e7d6b8;
+    --ink: #ead9c3;
     /* light ink on dark library surface */
-    --ink-soft: #9c8974;
-    --chrome: #18130f;
-    --chrome-hover: #261e18;
-    --border: rgb(58 50 40 / 0.12);
-    --border-strong: rgb(58 50 40 / 0.2);
-    --progress: #d98a43;
-    --progress-track: rgb(58 50 40 / 0.1);
-    --highlight: rgb(217 138 67 / 0.35);
-    --annotation: #d98a43;
-    --annotation-wash: rgb(217 138 67 / 0.25);
-    --accent-active: #d98a43;
-    --accent-active-bg: rgb(217 138 67 / 0.15);
-    --accent-active-border: rgb(217 138 67 / 0.38);
+    --ink-soft: #ab987f;
+    --chrome: #241c13;
+    --chrome-hover: #32281c;
+    --border: rgb(234 217 195 / 0.12);
+    --border-strong: rgb(234 217 195 / 0.2);
+    --progress: #d9a15c;
+    --progress-track: rgb(234 217 195 / 0.1);
+    --highlight: rgb(217 161 92 / 0.32);
+    --annotation: #d9a15c;
+    --annotation-wash: rgb(217 161 92 / 0.24);
+    --accent-active: #845415;
+    --accent-active-bg: rgb(217 161 92 / 0.14);
+    --accent-active-border: rgb(217 161 92 / 0.36);
     --bookmark-active: #e06c65;
     --bookmark-active-bg: rgb(224 108 101 / 0.16);
-    --hint: rgb(58 50 40 / 0.72);
-    --danger: #e06c65;
-    --shadow: 0 0 0 1px rgb(58 50 40 / 0.06), 0 18px 44px rgb(0 0 0 / 0.4);
-    --font-ui: 'Segoe UI', system-ui, sans-serif;
-    --font-display: 'Palatino Linotype', Palatino, 'Iowan Old Style', Georgia, serif;
+    --hint: rgb(234 217 195 / 0.66);
+    --danger: #ef8c85;
+    --shadow: 0 0 0 1px rgb(234 217 195 / 0.06), 0 18px 44px rgb(0 0 0 / 0.4);
+    --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+    --font-display: 'Newsreader Variable', 'Palatino Linotype', Palatino, Georgia, serif;
 }
 
+/* The island — the approved sample's cream bezel chip: warm cream body,
+   dark sepia ink, book-story amber accent. */
 :root[data-theme='lamplight'] {
-    --island-bg: rgb(26 20 15 / 0.94);
-    --island-border: rgb(232 208 178 / 0.12);
-    --island-ink: #ead9c3;
-    --island-ink-soft: rgb(234 217 195 / 0.55);
-    --island-track: rgb(234 217 195 / 0.20);
-    --island-sep: rgb(234 217 195 / 0.15);
-    --island-hover-bg: rgb(234 217 195 / 0.10);
-    --island-accent: #d98a43;
-    --island-accent-soft: #ebb074;
-    --island-shadow: 0 6px 22px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.6);
+    --island-bg: rgb(230 217 189 / 0.96);
+    --island-border: rgb(75 59 40 / 0.3);
+    --island-ink: #4b3b28;
+    --island-ink-soft: rgb(75 59 40 / 0.8);
+    --island-track: rgb(75 59 40 / 0.2);
+    --island-sep: rgb(75 59 40 / 0.16);
+    --island-hover-bg: rgb(75 59 40 / 0.08);
+    --island-accent: #845415;
+    --island-accent-soft: #a86c2a;
+    --island-shadow: 0 6px 22px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.5);
 }
 
-/* Book shell + input wells (see kindle.css). Restored in v41: some app
-   revisions read these tokens from the theme file rather than from
-   component defaults, and the v39/v40 rewrite of this file dropped them —
-   the library cover fell back to unstyled. */
+/* Book shell + input wells (see kindle.css). Walnut-brown shell over the
+   dark room; cream page edges to match the washed page. Restored in v41:
+   some app revisions read these tokens from the theme file rather than
+   from component defaults, and the v39/v40 rewrite of this file dropped
+   them — the library cover fell back to unstyled. */
 :root[data-theme='lamplight'] {
-  --field: #261e18;
-  --book-cover: linear-gradient(158deg, #261b13 0%, #17100b 52%, #0d0906 100%);
-  --book-cover-shadow: 0 30px 70px rgb(0 0 0 / 0.6), 0 6px 18px rgb(0 0 0 / 0.45),
-    inset 0 1px 0 rgb(232 208 178 / 0.06);
-  --book-block: #2a1f15;
-  --book-block-shadow: 0 2px 10px rgb(0 0 0 / 0.45);
-  --book-edge-h: repeating-linear-gradient(180deg, #2e2218 0 2.5px, #241a10 2.5px 3.5px, #1a120a 3.5px 4.5px);
-  --book-edge-v: repeating-linear-gradient(90deg, #2e2218 0 2.5px, #241a10 2.5px 3.5px, #1a120a 3.5px 4.5px);
+  --field: #32281c;
+  --book-cover: linear-gradient(158deg, #5d4526 0%, #45331b 52%, #33250f 100%);
+  --book-cover-shadow: 0 30px 70px rgb(0 0 0 / 0.55), 0 6px 18px rgb(0 0 0 / 0.42),
+    inset 0 1px 0 rgb(234 217 195 / 0.08);
+  --book-block: #3a2d1c;
+  --book-block-shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+  --book-edge-h: repeating-linear-gradient(180deg, #e3d3ae 0 2.5px, #c2ad85 2.5px 3.5px, #9c8763 3.5px 4.5px);
+  --book-edge-v: repeating-linear-gradient(90deg, #e3d3ae 0 2.5px, #c2ad85 2.5px 3.5px, #9c8763 3.5px 4.5px);
 } 

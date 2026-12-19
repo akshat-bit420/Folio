@@ -95,7 +95,7 @@ export function FolioProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    let revoked: string[] = []
+    const revoked: string[] = []
     const load = async () => {
       const [nextBooks, progress, nextNotes] = await Promise.all([
         booksRepo.all(),

@@ -1,6 +1,6 @@
 import { ProgressBar } from '../components/ProgressBar'
 import type { Book, ReadingProgress } from '../types/models'
-import { formatRelativeOpened } from '../utils/time'
+import { CoverArt } from './CoverArt'
 import styles from './BookCard.module.css'
 
 type BookCardProps = {
@@ -14,13 +14,13 @@ export function BookCard({ book, progress, coverUrl, onOpen }: BookCardProps) {
   const percent = progress?.percent ?? 0
   return (
     <button type="button" className={styles.card} onClick={onOpen}>
-      <div className={styles.cover}>
+      <span className={styles.coverBox}>
         {coverUrl ? (
-          <img src={coverUrl} alt="" />
+          <img className={styles.coverImg} src={coverUrl} alt="" />
         ) : (
-          <span className={styles.fallback}>{book.title}</span>
+          <CoverArt title={book.title} />
         )}
-      </div>
+      </span>
       <h2 className={styles.title}>{book.title}</h2>
       <ProgressBar value={percent} />
       <p className={styles.meta}>
@@ -28,7 +28,6 @@ export function BookCard({ book, progress, coverUrl, onOpen }: BookCardProps) {
           ? `Page ${progress.lastPdfPage} of ${book.pageCount} · ${percent}% read`
           : 'Not started yet'}
       </p>
-      <p className={styles.meta}>{formatRelativeOpened(book.lastOpenedAt)}</p>
     </button>
   )
 } 

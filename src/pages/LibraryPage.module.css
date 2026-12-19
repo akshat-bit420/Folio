@@ -1,52 +1,233 @@
-.file {
-  display: none;
-}
-
-.continue {
-  margin: 12px 0 40px;
-  max-width: 420px;
+/* Library page (Phase 1 restyle, per the library mock): the continue-
+   reading card, "Your shelf" with filter pills, the shelf grid with the
+   drop-a-PDF cell, and the privacy line. All theme tokens, no literals. */
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 40px 64px;
 }
 
 .kicker {
-  margin: 0 0 10px;
-  font: 11px/1.3 var(--font-ui);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin: 0;
   color: var(--ink-soft);
+  font: 500 10.5px/1.4 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
-.continueBtn {
-  appearance: none;
-  border: none;
-  background: transparent;
-  padding: 0;
-  text-align: left;
-  cursor: pointer;
+/* Continue reading — a card panel with the cover on the left and the
+   reading state on the right. */
+.continue {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  max-width: 760px;
+  padding: 26px 30px;
+  background: var(--chrome);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.continueCover {
+  position: relative;
+  display: block;
+  width: 148px;
+  aspect-ratio: 3 / 4;
+  flex: none;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--chrome-hover);
+  box-shadow: var(--shadow);
+}
+
+.continueImg {
+  display: block;
   width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.continueInfo {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  color: inherit;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
 }
 
 .continueTitle {
-  font: 22px/1.3 var(--font-display);
+  margin: 0;
+  font: 600 27px/1.2 var(--font-display);
   color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.continueSub {
+  margin: 0;
+  color: var(--ink-soft);
+  font: 13px/1.4 var(--font-ui);
+}
+
+.continueProgress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 340px;
+  margin-top: 6px;
+}
+
+.continueProgress > :first-child {
+  flex: 1;
 }
 
 .continueMeta {
-  font: 12px/1.4 var(--font-ui);
+  flex: none;
   color: var(--ink-soft);
+  font: 12px/1.4 var(--font-ui);
+  white-space: nowrap;
 }
 
+.resume {
+  margin-top: 10px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent-active);
+  color: var(--paper);
+  font: 600 13.5px/1.3 var(--font-ui);
+  cursor: pointer;
+}
+
+.resume:hover {
+  filter: brightness(1.08);
+}
+
+/* Shelf head — serif heading, filter pills, sort caption. */
+.shelfHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 18px;
+  margin-top: 40px;
+}
+
+.shelfTitle {
+  margin: 0;
+  font: 600 22px/1.3 var(--font-display);
+  color: var(--ink);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter {
+  padding: 5px 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 500 12px/1.4 var(--font-ui);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.filter:hover {
+  color: var(--ink);
+  background: var(--accent-active-bg);
+}
+
+.filterOn {
+  background: var(--accent-active);
+  border-color: var(--accent-active);
+  color: var(--paper);
+}
+
+.filterOn:hover {
+  background: var(--accent-active);
+}
+
+.sorted {
+  margin-left: auto;
+  color: var(--ink-soft);
+  font: 12px/1.4 var(--font-ui);
+}
+
+/* Shelf grid — the drop cell leads, then the book cards. */
 .grid {
+  margin-top: 22px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 36px 28px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 26px 22px;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: start;
+  aspect-ratio: 3 / 4;
+  padding: 18px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 12px/1.5 var(--font-ui);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.drop:hover {
+  border-color: var(--accent-active-border);
+  color: var(--ink);
+}
+
+.dropTitle {
+  font: 600 13px/1.4 var(--font-ui);
+  color: var(--ink);
+}
+
+.dropSub {
+  max-width: 180px;
 }
 
 .emptySearch {
-  margin: 48px 0;
-  font: 15px/1.5 var(--font-ui);
+  margin-top: 26px;
   color: var(--ink-soft);
+  font: 14px/1.5 var(--font-ui);
 }
+
+.privacy {
+  margin: 52px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  color: var(--ink-soft);
+  font: 12px/1.5 var(--font-ui);
+}
+
+/* Drag-over affordance: the page outlines itself while a PDF hovers
+   anywhere over it (the drop tile itself only exists when empty). */
+.wrapDrag {
+  outline: 2px dashed var(--border-strong);
+  outline-offset: -8px;
+}
+
+/* The drop tile lives only in the empty-library state now, where it has
+   no grid track to size it — give it the card width it used to get. */
+.emptyDrop {
+  width: 224px;
+  margin-top: 4px;
+}
+
+.emptyDrop .drop {
+  width: 100%;
+} 

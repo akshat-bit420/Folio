@@ -1,77 +1,79 @@
-import { useRef } from 'react'
+// App chrome (Phase 1, per the library mock): Folio wordmark, pill nav for
+// the app views, a global search box (Ctrl K focuses it), the theme
+// popover and the Add PDF button. Rendered on every view except the
+// reader, which carries its own island chrome. All colors come from the
+// theme tokens, so the same header sits in every theme.
+import { useEffect, useRef } from 'react'
 import { useFolio } from '../app/FolioContext'
-import type { AppView } from '../types/models'
 import { ThemePopover } from './ThemePopover'
+import type { AppView } from '../types/models'
 import styles from './AppHeader.module.css'
 
-export function AppHeader() {
-  const { view, setView, searchQuery, setSearchQuery, importPdf, importing } = useFolio()
-  const inputRef = useRef<HTMLInputElement>(null)
+const NAV: { view: AppView; label: string }[] = [
+  { view: 'library', label: 'Library' },
+  { view: 'notes', label: 'Notes' },
+  { view: 'activity', label: 'Activity' },
+]
 
-  const nav = (next: AppView) => {
-    if (next !== 'library') setSearchQuery('')
-    setView(next)
-  }
+type AppHeaderProps = {
+  importing: boolean
+  onAddPdf: () => void
+}
+
+export function AppHeader({ importing, onAddPdf }: AppHeaderProps) {
+  const { view, setView, searchQuery, setSearchQuery } = useFolio()
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   return (
-    <header className={styles.header}>
-      <button type="button" className={styles.wordmark} onClick={() => nav('library')}>
-        Folio
-      </button>
-
+    <header className={styles.bar}>
+      <span className={styles.wordmark}>Folio</span>
       <nav className={styles.nav} aria-label="Main">
-        <NavLink label="Library" active={view === 'library'} onClick={() => nav('library')} />
-        <NavLink label="Notes" active={view === 'notes'} onClick={() => nav('notes')} />
-        <NavLink label="Activity" active={view === 'activity'} onClick={() => nav('activity')} />
+        {NAV.map((item) => (
+          <button
+            key={item.view}
+            type="button"
+            className={view === item.view ? `${styles.pill} ${styles.pillOn}` : styles.pill}
+            aria-current={view === item.view ? 'page' : undefined}
+            onClick={() => setView(item.view)}
+          >
+            {item.label}
+          </button>
+        ))}
       </nav>
-
-      <div className={styles.tools}>
-        {view === 'library' ? (
+      <div className={styles.right}>
+        <label className={styles.search}>
+          <svg className={styles.searchIcon} width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.6" />
+            <path d="M10.6 10.6L14 14" />
+          </svg>
           <input
-            className={styles.search}
+            ref={searchRef}
+            className={styles.searchInput}
+            placeholder="Search books and notes"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search"
-            aria-label="Search library"
+            onChange={(event) => {
+              if (view !== 'library') setView('library')
+              setSearchQuery(event.target.value)
+            }}
           />
-        ) : null}
+          <kbd className={styles.kbd}>Ctrl K</kbd>
+        </label>
         <ThemePopover />
-        <input
-          ref={inputRef}
-          className={styles.file}
-          type="file"
-          accept="application/pdf"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) void importPdf(file)
-          }}
-        />
-        <button
-          type="button"
-          className={styles.importBtn}
-          disabled={importing}
-          onClick={() => inputRef.current?.click()}
-        >
-          {importing ? 'Importing…' : 'Import PDF'}
+        <button type="button" className={styles.add} onClick={onAddPdf} disabled={importing}>
+          {importing ? 'Importing…' : '+ Add PDF'}
         </button>
       </div>
     </header>
   )
-}
-
-function NavLink({
-  label,
-  active,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  onClick: () => void
-}) {
-  return (
-    <button type="button" className={`${styles.link} ${active ? styles.active : ''}`} onClick={onClick}>
-      {label}
-    </button>
-  )
-}
+} 
