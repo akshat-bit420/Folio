@@ -1,0 +1,86 @@
+/* Paper White (theme id 'paper', NEW v45) — the clean LCD book page.
+ *
+ * The approved sample palette (v45 "folio-theme-samples", from the
+ * "Read Like Real Paper" tablet look + book-story Gray's near-white
+ * background): bright white page, soft black serif ink, light warm-grey
+ * chrome, one green accent. The sample review's easiest verdict —
+ * "almost no change to the canvas. Ship it": NO tint, NO glow, NO
+ * filter, NO blend. The engine renders the document exactly as authored
+ * (white backing, original colors, device-resolution sharpness) and
+ * nothing touches the pixels afterward. Colored figures, photos and
+ * callouts appear exactly as the author made them.
+ *
+ * This file does NOT claim :root — kindle.css owns the root defaults
+ * (it has been the default theme since v40 and carries the shared
+ * component assumptions). When data-theme='paper' is set, these rules
+ * override the root tokens by cascade order (paper.css is imported last
+ * in index.css). Persisted prefs are safe: the id is additive, and the
+ * restore path checks stored ids against the ThemeId set.
+ * --pdf-paper remains only as a legacy token; the engine no longer
+ * reads it.
+ */
+[data-theme='paper'] {
+  --surface: #e9e7e2;
+  /* The page IS the engine's white bitmap — --paper dresses the page
+     backing, the annotation wells and the turn faces, a step off pure
+     white so the sheet frames the page the way the sample showed it. */
+  --paper: #fcfbf8;
+  /* Face backing behind the page image. */
+  --page-face-bg: #fcfbf8;
+  /* kindle.css owns :root as the default theme, so its --page-tint wash
+     would inherit into this theme through the root rule and tint the page
+     grey-green. Paper White is the untouched-canvas theme: neutralize it
+     (the .tint overlay paints transparent, bakeFace washes nothing). */
+  --page-tint: transparent;
+  /* legacy token — the engine no longer reads it */
+  --pdf-paper: #fcfbf8;
+  --ink: #23211d;
+  --ink-soft: #68655e;
+  --chrome: #f4f2ee;
+  --chrome-hover: #e9e6e0;
+  --border: rgb(35 33 29 / 0.14);
+  --border-strong: rgb(35 33 29 / 0.22);
+  --progress: #3d7a5c;
+  --progress-track: rgb(35 33 29 / 0.1);
+  --highlight: rgb(61 122 92 / 0.3);
+  --annotation: #3d7a5c;
+  --annotation-wash: rgb(61 122 92 / 0.22);
+  --accent-active: #3d7a5c;
+  --accent-active-bg: rgb(61 122 92 / 0.12);
+  --accent-active-border: rgb(61 122 92 / 0.36);
+  --bookmark-active: #9f1239;
+  --bookmark-active-bg: rgb(159 18 57 / 0.12);
+  --hint: rgb(35 33 29 / 0.68);
+  --danger: #b0433a;
+  --shadow: 0 1px 2px rgb(35 33 29 / 0.08);
+  --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Newsreader Variable', 'Palatino Linotype', Palatino, Georgia, serif;
+}
+
+/* The island — the sample's light chip: white body, dark ink, green
+   accent for progress and armed states. */
+[data-theme='paper'] {
+  --island-bg: rgb(252 251 248 / 0.95);
+  --island-border: rgb(35 33 29 / 0.18);
+  --island-ink: #2c2a26;
+  --island-ink-soft: rgb(44 42 38 / 0.6);
+  --island-track: rgb(44 42 38 / 0.18);
+  --island-sep: rgb(44 42 38 / 0.14);
+  --island-hover-bg: rgb(44 42 38 / 0.06);
+  --island-accent: #3d7a5c;
+  --island-accent-soft: #5a9978;
+  --island-shadow: 0 4px 16px rgb(35 33 29 / 0.14), 0 1px 3px rgb(35 33 29 / 0.16);
+}
+
+/* Book shell + input wells (see kindle.css). Deep green-grey leather,
+   warm-white page edges. */
+[data-theme='paper'] {
+  --field: #f4f2ee;
+  --book-cover: linear-gradient(158deg, #33413a 0%, #232e28 52%, #171f1a 100%);
+  --book-cover-shadow: 0 30px 70px rgb(20 18 14 / 0.32), 0 6px 18px rgb(20 18 14 / 0.22),
+    inset 0 1px 0 rgb(252 251 248 / 0.1);
+  --book-block: #ece9e2;
+  --book-block-shadow: 0 2px 10px rgb(20 18 14 / 0.2);
+  --book-edge-h: repeating-linear-gradient(180deg, #f7f4ee 0 2.5px, #d9d6cf 2.5px 3.5px, #b5b2ab 3.5px 4.5px);
+  --book-edge-v: repeating-linear-gradient(90deg, #f7f4ee 0 2.5px, #d9d6cf 2.5px 3.5px, #b5b2ab 3.5px 4.5px);
+} 
