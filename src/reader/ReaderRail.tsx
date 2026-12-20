@@ -4,6 +4,10 @@ type Props = {
   outlineAvailable: boolean
   outlineOpen: boolean
   onToggleOutline: () => void
+  /** In-book search panel (Phase 3). Always available: even a scanned PDF
+   * gets a clear "no text to search" answer from the panel itself. */
+  searchOpen: boolean
+  onToggleSearch: () => void
   /** The book has at least one highlight or note (Phase 2 marks panel). */
   marksAvailable: boolean
   marksOpen: boolean
@@ -13,13 +17,16 @@ type Props = {
 /**
  * The reader's left icon rail — a permanent sliver of chrome with its own
  * space, separate from the Island. The top button toggles the document
- * outline panel, the second the highlights & notes panel; the faded button
- * below is a slot for a future panel (page thumbnails) and does nothing yet.
+ * outline panel, the second the in-book search panel, the third the
+ * highlights & notes panel; the faded button below is a slot for a future
+ * panel (page thumbnails) and does nothing yet.
  */
 export function ReaderRail({
   outlineAvailable,
   outlineOpen,
   onToggleOutline,
+  searchOpen,
+  onToggleSearch,
   marksAvailable,
   marksOpen,
   onToggleMarks,
@@ -46,6 +53,28 @@ export function ReaderRail({
         >
           <rect x="3" y="3" width="18" height="18" rx="2" />
           <line x1="9" y1="3" x2="9" y2="21" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        className={searchOpen ? `${styles.railBtn} ${styles.railBtnOn}` : styles.railBtn}
+        onClick={onToggleSearch}
+        title="Search in book (Ctrl F)"
+        aria-label="Toggle search in book"
+        aria-pressed={searchOpen}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="M15.8 15.8L21 21" />
         </svg>
       </button>
 

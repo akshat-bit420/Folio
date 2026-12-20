@@ -23,6 +23,7 @@ import { AnnotationComposer } from './AnnotationComposer'
 import { AnnotationPopover } from './AnnotationPopover'
 import { MarksPanel } from './MarksPanel'
 import { OutlinePanel } from './OutlinePanel'
+import { SearchPanel } from './SearchPanel'
 import { PdfEngine, PAGE_FILTER_BAKED, type OutlineEntry } from './pdf/PdfEngine'
 import { PdfViewport } from './PdfViewport'
 import { buildPdfSequence, indexForPdfPage, pdfPageAt } from './readingSequence'
@@ -144,6 +145,7 @@ export function ReaderScreen() {
   const [outline, setOutline] = useState<OutlineEntry[]>([])
   const [outlineOpen, setOutlineOpen] = useState(false)
   const [marksOpen, setMarksOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const [hlColor, setHlColor] = useState<HighlightColor>('amber')
   // saveHighlight reads the ink through a ref: applySelection/handleTool are
   // memoized, and a captured state would fire with a stale color.
@@ -242,6 +244,7 @@ export function ReaderScreen() {
       setOutline([])
       setOutlineOpen(false)
       setMarksOpen(false)
+      setSearchOpen(false)
       // The outline resolves over several worker round trips and is only
       // chrome, not content — fetch it in the background so the reader's
       // first paint never waits on it.
@@ -898,15 +901,41 @@ export function ReaderScreen() {
     closeReader('library')
   }, [closeReader, persistProgress])
 
+  // Esc with the search panel open closes the panel first; a second Esc
+  // (panel already closed) reaches exitChrome as before.
+  const onEscape = useCallback(() => {
+    if (searchOpen) {
+      setSearchOpen(false)
+      return
+    }
+    exitChrome()
+  }, [exitChrome, searchOpen])
+
   const shortcutHandlers = useMemo(
     () => ({
       onPrev,
       onNext,
-      onEscape: exitChrome,
+      onEscape,
     }),
-    [exitChrome, onNext, onPrev],
+    [onEscape, onNext, onPrev],
   )
   useShortcuts(true, shortcutHandlers)
+
+  // Ctrl/Cmd+F opens in-book search. The listener lives on ReaderScreen,
+  // which only mounts while the READER is open - in the library the
+  // browser's own find stays untouched (preventDefault only here).
+  useEffect(() => {
+    const onFindKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        setOutlineOpen(false)
+        setMarksOpen(false)
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onFindKey)
+    return () => window.removeEventListener('keydown', onFindKey)
+  }, [])
 
   const applySelection = useCallback(
     (selection: PageSelection | null) => {
@@ -1165,7 +1194,9 @@ export function ReaderScreen() {
   return (
     <div
       className={
-        outlineOpen || marksOpen ? `${styles.shell} ${styles.shellPanel}` : styles.shell
+        outlineOpen || marksOpen || searchOpen
+          ? `${styles.shell} ${styles.shellPanel}`
+          : styles.shell
       }
     >
       <ReaderRail
@@ -1173,15 +1204,31 @@ export function ReaderScreen() {
         outlineOpen={outlineOpen}
         onToggleOutline={() => {
           setMarksOpen(false)
+          setSearchOpen(false)
           setOutlineOpen((open) => !open)
+        }}
+        searchOpen={searchOpen}
+        onToggleSearch={() => {
+          setOutlineOpen(false)
+          setMarksOpen(false)
+          setSearchOpen((open) => !open)
         }}
         marksAvailable={highlights.length + annotations.length > 0}
         marksOpen={marksOpen}
         onToggleMarks={() => {
           setOutlineOpen(false)
+          setSearchOpen(false)
           setMarksOpen((open) => !open)
         }}
       />
+      {searchOpen ? (
+        <SearchPanel
+          engine={engineRef.current}
+          pageCount={pageCount}
+          onClose={() => setSearchOpen(false)}
+          onJump={jumpToPage}
+        />
+      ) : null}
       {outlineOpen ? (
         <OutlinePanel
           outline={outline}

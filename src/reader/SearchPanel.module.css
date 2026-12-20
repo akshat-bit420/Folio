@@ -1,0 +1,122 @@
+/* In-book search panel (Phase 3) - same slot and feel as the marks panel:
+   chrome panel, 300px, full-height list. Tokens only, no color literals. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 300px;
+  min-height: 0;
+  background: var(--chrome);
+  border-right: 1px solid var(--border);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 10px;
+  flex: none;
+}
+
+.head h2 {
+  margin: 0;
+  font: 600 12px/1.2 var(--font-ui);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.close {
+  padding: 2px 7px;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 13px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--ink);
+}
+
+.inputWrap {
+  padding: 0 16px 10px;
+  flex: none;
+}
+
+.input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  background: var(--field, transparent);
+  color: var(--ink);
+  font: 14px/1.4 var(--font-ui);
+  border-radius: 6px;
+}
+
+.input:focus {
+  outline: 1px solid var(--border-strong);
+}
+
+.input::placeholder {
+  color: var(--ink-soft);
+}
+
+.meta {
+  padding: 0 16px 10px;
+  margin: 0;
+  color: var(--ink-soft);
+  font: 12px/1.5 var(--font-ui);
+  flex: none;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 12px 16px;
+}
+
+.hintLine {
+  color: var(--ink-soft);
+  font: 12px/1.5 var(--font-ui);
+  padding: 4px 4px 0;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.rowOn {
+  border-color: var(--border-strong);
+  background: var(--accent-active-bg, transparent);
+}
+
+.rowPage {
+  color: var(--ink-soft);
+  font: 600 11px/1.3 var(--font-ui);
+  letter-spacing: 0.04em;
+}
+
+.rowSnippet {
+  color: var(--ink);
+  font: 13px/1.5 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.rowSnippet strong {
+  font-weight: 700;
+  color: var(--ink);
+} 

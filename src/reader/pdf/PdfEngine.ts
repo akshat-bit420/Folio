@@ -58,13 +58,86 @@ export type OutlineEntry = {
   title: string
   /** 1-based page the entry points at. */
   pageNumber: number
-  /** 0 for top-level entries (parts), 1 for chapters, 2 for sections, … */
+  /** 0 for top-level entries (parts), 1 for chapters, 2 for sections, ... */
   depth: number
+}
+
+/** One in-book search hit. `index` is the 1-based ordinal of the hit within
+ * the document scan order. The snippet is a ~60 character raw-text slice
+ * around the match; matchStart/matchEnd are offsets into that slice so the
+ * UI can bold exactly the matched characters. */
+export type SearchMatch = {
+  page: number
+  index: number
+  snippet: string
+  matchStart: number
+  matchEnd: number
+}
+
+/** Result of a full or aborted searchText() run. */
+export type SearchResult = {
+  matches: SearchMatch[]
+  /** true when the scan stopped early because MAX_SEARCH_MATCHES was hit */
+  capped: boolean
+  /** true when the caller's signal aborted the scan mid-way */
+  aborted: boolean
+  /** 1-based count of pages actually scanned before the run stopped */
+  scanned: number
+  total: number
+  /** false only when a full, uncapped scan found no extractable text at
+   * all - the signature of a scanned/image-only PDF. */
+  hasText: boolean
+}
+
+/** Hard ceiling on matches per search, so a common word in a 900-page book
+ * cannot produce an unbounded list. */
+export const MAX_SEARCH_MATCHES = 300
+
+/** One page's text, normalized for search, plus a map from normalized
+ * character index back to raw index so snippets keep the original text. */
+type PageText = {
+  raw: string
+  text: string
+  map: number[]
+}
+
+/** Case- and diacritics-insensitive normalization that keeps a per-character
+ * map back to the raw string: NFD-decompose, strip combining marks, fold to
+ * lowercase, collapse whitespace runs into one space. Whitespace is mapped
+ * to the raw index of the character that follows it, so a match starting on
+ * the collapsed space still resolves to a real raw offset. */
+function normalizeWithMap(raw: string): { text: string; map: number[] } {
+  const out: string[] = []
+  const map: number[] = []
+  let pendingSpace = false
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]
+    if (/\s/.test(ch)) {
+      if (out.length > 0) pendingSpace = true
+      continue
+    }
+    const folded = ch.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    if (!folded) continue
+    if (pendingSpace) {
+      out.push(' ')
+      map.push(i)
+      pendingSpace = false
+    }
+    for (const part of folded) {
+      out.push(part)
+      map.push(i)
+    }
+  }
+  return { text: out.join(''), map }
 }
 
 export class PdfEngine {
   private doc: PDFDocumentProxy | null = null
   private loadingTask: PDFDocumentLoadingTask | null = null
+  /** Normalized search text per page for the CURRENT document. Created
+   * lazily by searchText(), wiped in destroy() (open() destroys first, so
+   * a new document never inherits the old one's cache). */
+  private textCache: Map<number, PageText> | null = null
 
   async open(source: Blob | ArrayBuffer): Promise<void> {
     await this.destroy()
@@ -152,6 +225,94 @@ export class PdfEngine {
       .filter((entry) => entry.pageNumber > 0)
   }
 
+  /**
+   * In-book text search. Walks pages one by one, awaiting between pages so
+   * the UI never stalls, and honours args.signal.aborted before each page.
+   * Matching is case-insensitive with diacritics and whitespace normalized
+   * away ("caf\u00e9" matches "cafe"). Extracted page text is cached for the
+   * current document (freed in destroy()), so a second search over the same
+   * book does not re-walk the worker. Stops at MAX_SEARCH_MATCHES hits and
+   * reports that through SearchResult.capped.
+   */
+  async searchText(
+    query: string,
+    args: { signal?: AbortSignal; onProgress?: (scanned: number, total: number) => void } = {},
+  ): Promise<SearchResult> {
+    if (!this.doc) throw new Error('PDF is not open')
+    const doc = this.doc
+    const total = doc.numPages
+    const needle = normalizeWithMap(query).text
+    if (!needle) {
+      return { matches: [], capped: false, aborted: false, scanned: 0, total, hasText: true }
+    }
+    if (!this.textCache) this.textCache = new Map<number, PageText>()
+    const cache = this.textCache
+
+    const matches: SearchMatch[] = []
+    let capped = false
+    let aborted = false
+    let scanned = 0
+    let chars = 0
+
+    for (let page = 1; page <= total; page++) {
+      if (args.signal?.aborted) {
+        aborted = true
+        break
+      }
+      let pageText = cache.get(page)
+      if (!pageText) {
+        const content = await (await doc.getPage(page)).getTextContent()
+        let raw = ''
+        for (const item of content.items) {
+          if ('str' in item) raw += item.str + (item.hasEOL ? '\n' : '')
+        }
+        const norm = normalizeWithMap(raw)
+        pageText = { raw, text: norm.text, map: norm.map }
+        cache.set(page, pageText)
+      }
+      scanned = page
+      chars += pageText.text.length
+      args.onProgress?.(scanned, total)
+
+      for (
+        let at = pageText.text.indexOf(needle);
+        at !== -1;
+        at = pageText.text.indexOf(needle, at + needle.length)
+      ) {
+        const rawStart = pageText.map[at] ?? 0
+        const rawEnd = (pageText.map[at + needle.length - 1] ?? rawStart - 1) + 1
+        // ~60 raw characters centered loosely on the match; offsets stay
+        // exact because the snippet is a plain slice (no ellipsis padding).
+        const start = Math.max(0, rawStart - 20)
+        const end = Math.min(pageText.raw.length, rawEnd + 40)
+        matches.push({
+          page,
+          index: matches.length + 1,
+          snippet: pageText.raw.slice(start, end),
+          matchStart: rawStart - start,
+          matchEnd: rawEnd - start,
+        })
+        if (matches.length >= MAX_SEARCH_MATCHES) {
+          capped = true
+          break
+        }
+      }
+      if (capped) break
+      // Yield to the event loop between pages so a big book never blocks
+      // the UI thread with back-to-back worker fetches.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+
+    return {
+      matches,
+      capped,
+      aborted,
+      scanned,
+      total,
+      hasText: capped || chars > 0,
+    }
+  }
+
   async getPageSize(pageNumber: number): Promise<PageSize> {
     if (!this.doc) throw new Error('PDF is not open')
     const page = await this.doc.getPage(pageNumber)
@@ -203,10 +364,8 @@ export class PdfEngine {
     const MAX_BUFFER_PIXELS = iOSCanvas ? 33_554_432 : 67_108_864
     const sideCeiling = Math.min(
       rawDpr,
-      // 16384 / (viewport.width * rawDpr),
-      // 16384 / (viewport.height * rawDpr),
-      16384 / viewport.width,
-      16384 / viewport.height,
+      16384 / (viewport.width * rawDpr),
+      16384 / (viewport.height * rawDpr),
     )
     const outputScale = Math.min(
       sideCeiling,
@@ -368,5 +527,7 @@ export class PdfEngine {
       this.loadingTask = null
       this.doc = null
     }
+    // Free the per-document search text cache with the document.
+    this.textCache = null
   }
-}
+} 
