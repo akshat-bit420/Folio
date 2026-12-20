@@ -1,0 +1,132 @@
+/* Backup/restore dialog (Phase 3). Centered card over a transparent
+   click-catcher; every color from theme tokens, no literals. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+}
+
+.card {
+  background: var(--chrome);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 12px;
+  padding: 20px;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  font-family: var(--font-ui);
+  color: var(--ink);
+}
+
+.title {
+  margin: 0 0 4px;
+  font: 600 15px/1.3 var(--font-ui);
+  color: var(--ink);
+}
+
+.intro {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+  font: 12px/1.5 var(--font-ui);
+}
+
+.option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  margin: 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: 14px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+
+.option:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--accent-active-bg, transparent);
+}
+
+.option:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.optionMain {
+  font-weight: 600;
+}
+
+.sub {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font: 12px/1.5 var(--font-ui);
+}
+
+.warn {
+  color: var(--danger, var(--ink-soft));
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ghost {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 13px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+
+.ghost:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.error {
+  margin: 10px 0 0;
+  color: var(--danger, var(--ink));
+  font: 13px/1.5 var(--font-ui);
+}
+
+.summaryList {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font: 13px/1.8 var(--font-ui);
+}
+
+.summaryList span {
+  color: var(--ink-soft);
+}
+
+.totals {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font: 600 13px/1.5 var(--font-ui);
+}
+
+.privacy {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--ink-soft);
+  font: 11px/1.5 var(--font-ui);
+}
+
+.hiddenInput {
+  display: none;
+} 

@@ -208,4 +208,48 @@ export const progressRepo = {
 export const metaRepo = {
   getTheme: () => withStore<string | undefined>('meta', 'readonly', (os) => os.get('theme') as IDBRequest<string | undefined>),
   setTheme: (theme: ThemeId) => withStore('meta', 'readwrite', (os) => os.put(theme, 'theme')),
+}
+
+/* ------------------------------------------------------------------ */
+/* Backup/restore primitives (additive). Same stores, same out-of-line */
+/* key discipline; the existing repo methods above are untouched.      */
+/* ------------------------------------------------------------------ */
+
+export type BackupStoreName = StoreName
+
+/** Every record of a store, with its explicit out-of-line key. */
+export function readAllWithKeys<T>(
+  store: StoreName,
+): Promise<{ key: string; record: T }[]> {
+  return openDb().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly')
+    const keys = tx.objectStore(store).getAllKeys()
+    const rows = tx.objectStore(store).getAll()
+    tx.oncomplete = () => {
+      resolve(
+        (keys.result as IDBValidKey[])
+          .map((key, index) => ({ key: String(key), record: (rows.result as T[])[index] }))
+          .filter((row) => row.record !== undefined),
+      )
+    }
+    tx.onerror = () => reject(tx.error)
+  }))
+}
+
+/** Writes records with their explicit out-of-line keys in ONE transaction
+ * for the store, so a failure cannot leave half a store written. Never
+ * deletes: restore is merge-only and must never call clear()/delete(). */
+export function putMany(
+  store: StoreName,
+  rows: { key: string; record: unknown }[],
+): Promise<void> {
+  if (rows.length === 0) return Promise.resolve()
+  return openDb().then((db) => new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite')
+    const os = tx.objectStore(store)
+    for (const row of rows) os.put(row.record, row.key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  }))
 } 

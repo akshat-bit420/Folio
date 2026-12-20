@@ -1,5 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import { useFolio } from '../app/FolioContext'
+import { BackupDialog } from '../pages/BackupDialog'
 import { EmptyState } from '../components/EmptyState'
 import { ProgressBar } from '../components/ProgressBar'
 import { BookCard } from '../library/BookCard'
@@ -19,6 +20,7 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
   const { books, progressById, coverUrlById, searchQuery, openBook, importPdf } = useFolio()
   const [filter, setFilter] = useState<ShelfFilter>('all')
   const [dragOver, setDragOver] = useState(false)
+  const [backupOpen, setBackupOpen] = useState(false)
 
   const shelfOf = (percent: number | undefined): ShelfFilter => {
     if (!percent) return 'unread'
@@ -75,30 +77,51 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
     </button>
   )
 
+  // The dialog lives ABOVE the empty/stocked branch switch: a restore into
+  // an empty library repopulates the shelf mid-dialog, and the dialog must
+  // survive that transition to show its summary.
+  const backupDialog = backupOpen ? <BackupDialog onClose={() => setBackupOpen(false)} /> : null
+
   if (books.length === 0) {
     return (
+      <>
+        <section
+          className={dragOver ? `${styles.wrap} ${styles.wrapDrag}` : styles.wrap}
+          onDragOver={armDrag}
+          onDragLeave={coolDrag}
+          onDrop={acceptDrop}
+        >
+          <EmptyState
+            title="Your library is empty."
+            action={{ label: 'Import PDF', onClick: onPickFile }}
+          />
+          <div className={styles.emptyDrop}>{dropTile}</div>
+          {/* Restore must be reachable from an empty library too - it is the
+              only way back in after a device change or a wiped database. */}
+          <div className={styles.emptyActions}>
+            <button
+              type="button"
+              className={styles.backupBtn}
+              onClick={() => setBackupOpen(true)}
+              aria-label="Backup and restore"
+            >
+              Backup
+            </button>
+          </div>
+        </section>
+        {backupDialog}
+      </>
+    )
+  }
+
+  return (
+    <>
       <section
         className={dragOver ? `${styles.wrap} ${styles.wrapDrag}` : styles.wrap}
         onDragOver={armDrag}
         onDragLeave={coolDrag}
         onDrop={acceptDrop}
       >
-        <EmptyState
-          title="Your library is empty."
-          action={{ label: 'Import PDF', onClick: onPickFile }}
-        />
-        <div className={styles.emptyDrop}>{dropTile}</div>
-      </section>
-    )
-  }
-
-  return (
-    <section
-      className={dragOver ? `${styles.wrap} ${styles.wrapDrag}` : styles.wrap}
-      onDragOver={armDrag}
-      onDragLeave={coolDrag}
-      onDrop={acceptDrop}
-    >
       {continueBook && !query ? (
         <div className={styles.continue}>
           <span className={styles.continueCover} aria-hidden="true">
@@ -148,6 +171,14 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
           ))}
         </div>
         <span className={styles.sorted}>Sorted by recently opened</span>
+        <button
+          type="button"
+          className={styles.backupBtn}
+          onClick={() => setBackupOpen(true)}
+          aria-label="Backup and restore"
+        >
+          Backup
+        </button>
       </div>
 
       {sorted.length === 0 ? (
@@ -169,6 +200,8 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
       )}
 
       <p className={styles.privacy}>Everything lives on this device. No account, no upload.</p>
-    </section>
+      </section>
+      {backupDialog}
+    </>
   )
 } 

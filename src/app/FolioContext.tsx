@@ -53,6 +53,8 @@ type FolioContextValue = {
   createNote: () => Promise<PersonalNote>
   saveNote: (note: PersonalNote) => Promise<void>
   deleteNote: (id: string) => Promise<void>
+  /** Re-reads books/progress/covers/notes from IndexedDB into state. */
+  reloadLibrary: () => void
 }
 
 const FolioContext = createContext<FolioContextValue | null>(null)
@@ -74,6 +76,9 @@ export function FolioProvider({ children }: { children: ReactNode }) {
   const [activeBookId, setActiveBookId] = useState<string | null>(null)
   const [readerTargetPage, setReaderTargetPage] = useState<ReaderTarget | null>(null)
   const [theme, setThemeState] = useState<ThemeId>('kindle')
+  // Bumped by reloadLibrary(): re-runs the library load below so a restore
+  // (or any out-of-band storage write) shows up without a page reload.
+  const [reloadKey, setReloadKey] = useState(0)
 
   // Restore the persisted theme once. Any persisted ThemeId — including
   // 'lamplight' — restores cleanly; only an empty/unknown value falls back
@@ -133,7 +138,11 @@ export function FolioProvider({ children }: { children: ReactNode }) {
     return () => {
       for (const url of revoked) URL.revokeObjectURL(url)
     }
-  }, [])
+  }, [reloadKey])
+
+  /** Reloads books, progress, covers and notes from IndexedDB into state
+   * (also revokes the previous covers' object URLs via the effect cleanup). */
+  const reloadLibrary = useCallback(() => setReloadKey((key) => key + 1), [])
 
   const showHint = useCallback((message: string) => {
     diag('hint', message)
@@ -258,6 +267,7 @@ export function FolioProvider({ children }: { children: ReactNode }) {
       createNote,
       saveNote,
       deleteNote,
+      reloadLibrary,
     }),
     [
       ready,
@@ -284,6 +294,7 @@ export function FolioProvider({ children }: { children: ReactNode }) {
       createNote,
       saveNote,
       deleteNote,
+      reloadLibrary,
     ],
   )
 

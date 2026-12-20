@@ -230,4 +230,26 @@
 
 .emptyDrop .drop {
   width: 100%;
+}
+
+.backupBtn {
+  margin-left: auto;
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 12px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+
+.backupBtn:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.emptyActions {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
 } 
