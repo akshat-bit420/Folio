@@ -62,6 +62,18 @@
   --progress: #8b7ff2;
   --progress-track: rgb(201 201 210 / 0.12);
   --highlight: rgb(139 127 242 / 0.3);
+  /* Highlighter inks (see kindle.css) — brighter washes so they read on
+     the dimmed, inverted page. */
+  /* Amber: warm yellow-ochre, not brown — yellower hue (R-G gap narrowed)
+     at a lower wash, because the screen blend brightens the page and eats
+     text contrast: this is the strongest wash that still keeps the light
+     page ink at >= 4.5:1 inside the mark (computed; a=0.32 already fails).
+     Solid token feeds the picker dot. */
+  --hl-amber: rgb(222 190 80 / 0.28);
+  --hl-amber-solid: rgb(222 190 80);
+  --hl-sage: rgb(128 192 122 / 0.34);
+  --hl-rose: rgb(232 128 148 / 0.32);
+  --hl-sky: rgb(126 178 232 / 0.34);
   --annotation: #8b7ff2;
   --annotation-wash: rgb(139 127 242 / 0.2);
   --accent-active: #8b7ff2;
@@ -105,4 +117,4 @@
   --book-block-shadow: 0 2px 10px rgb(0 0 0 / 0.45);
   --book-edge-h: repeating-linear-gradient(180deg, #2c2c36 0 2.5px, #1f1f28 2.5px 3.5px, #15151c 3.5px 4.5px);
   --book-edge-v: repeating-linear-gradient(90deg, #2c2c36 0 2.5px, #1f1f28 2.5px 3.5px, #15151c 3.5px 4.5px);
-}
+} 

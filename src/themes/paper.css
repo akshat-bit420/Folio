@@ -43,6 +43,18 @@
   --progress: #3d7a5c;
   --progress-track: rgb(35 33 29 / 0.1);
   --highlight: rgb(61 122 92 / 0.3);
+  /* Highlighter inks (see kindle.css) — the same bold full-strength
+     washes as the e-ink theme so visibility matches across light pages. */
+  --hl-amber: rgb(255 212 59 / 0.78);
+  --hl-sage: rgb(123 216 143 / 0.78);
+  --hl-rose: rgb(255 138 174 / 0.78);
+  --hl-sky: rgb(91 184 255 / 0.78);
+  --hl-amber-solid: rgb(244 196 44);
+  --hl-sage-solid: rgb(84 188 112);
+  --hl-rose-solid: rgb(236 110 144);
+  --hl-sky-solid: rgb(58 156 224);
+  --swatch-ring: rgb(35 33 29 / 0.55);
+  --swatch-ring-width: 2px;
   --annotation: #3d7a5c;
   --annotation-wash: rgb(61 122 92 / 0.22);
   --accent-active: #3d7a5c;

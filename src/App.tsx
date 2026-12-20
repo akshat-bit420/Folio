@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { FolioProvider, useFolio } from './app/FolioContext'
 import { AppHeader } from './components/AppHeader'
 import { LibraryPage } from './pages/LibraryPage'
+import { NotebookPage } from './pages/NotebookPage'
 import { ReaderScreen } from './reader/ReaderScreen'
 // import './themes/notes.css'
 
@@ -9,46 +10,6 @@ function Hint() {
   const { hint } = useFolio()
   if (!hint) return null
   return <div className="hint">{hint}</div>
-}
-
-function NotesPage() {
-  const { notes, createNote, saveNote, deleteNote, setView } = useFolio()
-  return (
-    <section className="notesPage">
-      <div className="notesHead">
-        <h1>Notes</h1>
-        <div className="notesActions">
-          <button type="button" onClick={() => void createNote()}>New note</button>
-          <button type="button" onClick={() => setView('library')}>Library</button>
-        </div>
-      </div>
-      {notes.length === 0 ? (
-        <p className="notesEmpty">No notes yet. Create one to start writing.</p>
-      ) : (
-        <div className="notesGrid">
-          {notes.map((note) => (
-            <div key={note.id} className="noteCard">
-              <input
-                className="noteTitle"
-                value={note.title}
-                onChange={(event) => void saveNote({ ...note, title: event.target.value })}
-              />
-              <textarea
-                className="noteBody"
-                placeholder="Write anything here…"
-                value={note.content}
-                onChange={(event) => void saveNote({ ...note, content: event.target.value })}
-              />
-              <div className="noteFoot">
-                <span>{new Date(note.updatedAt).toLocaleString()}</span>
-                <button type="button" onClick={() => void deleteNote(note.id)}>Delete</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  )
 }
 
 function Shell() {
@@ -75,7 +36,7 @@ function Shell() {
       {view !== 'reader' ? <AppHeader importing={importing} onAddPdf={pickFile} /> : null}
       {view === 'reader' ? <ReaderScreen /> : null}
       {view === 'library' ? <LibraryPage onPickFile={pickFile} /> : null}
-      {view === 'notes' ? <NotesPage /> : null}
+      {view === 'notes' ? <NotebookPage /> : null}
       {view === 'activity' ? (
         <section className="notesPage">
           <div className="notesHead"><h1>Activity</h1></div>
@@ -87,7 +48,7 @@ function Shell() {
   )
 }
 
-export function App() {
+export default function App() {
   return (
     <FolioProvider>
       <Shell />

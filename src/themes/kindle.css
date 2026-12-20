@@ -57,6 +57,20 @@
   --progress: #3a3934;
   --progress-track: rgb(51 50 45 / 0.14);
   --highlight: rgb(58 57 52 / 0.28);
+  /* Highlighter inks (Notebook/reader markup). Bold full-strength washes
+     composited by the overlay's multiply: the ink lands dark enough to be
+     obvious at a glance on the e-ink paper while glyphs stay crisp black.
+     -solid tokens feed the picker dots (solid inks, not pale washes). */
+  --hl-amber: rgb(255 212 59 / 0.78);
+  --hl-sage: rgb(123 216 143 / 0.78);
+  --hl-rose: rgb(255 138 174 / 0.78);
+  --hl-sky: rgb(91 184 255 / 0.78);
+  --hl-amber-solid: rgb(244 196 44);
+  --hl-sage-solid: rgb(84 188 112);
+  --hl-rose-solid: rgb(236 110 144);
+  --hl-sky-solid: rgb(58 156 224);
+  --swatch-ring: rgb(35 33 29 / 0.55);
+  --swatch-ring-width: 2px;
   --annotation: #3a3934;
   --annotation-wash: rgb(58 57 52 / 0.24);
   --accent-active: #33322d;

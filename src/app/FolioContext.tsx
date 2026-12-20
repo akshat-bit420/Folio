@@ -40,7 +40,10 @@ type FolioContextValue = {
   importError: string | null
   importing: boolean
   importPdf: (file: File) => Promise<void>
-  openBook: (bookId: string) => Promise<void>
+  openBook: (bookId: string, targetPage?: number) => Promise<void>
+  /** One-shot jump set by openBook(bookId, page); the reader consumes and clears it. */
+  readerTargetPage: ReaderTarget | null
+  clearReaderTargetPage: () => void
   closeReader: (nextView?: AppView) => void
   activeBookId: string | null
   theme: ThemeId
@@ -54,6 +57,9 @@ type FolioContextValue = {
 
 const FolioContext = createContext<FolioContextValue | null>(null)
 
+/** Where the reader should land when opened for a specific page (Notebook entry click). */
+export type ReaderTarget = { bookId: string; page: number }
+
 export function FolioProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [view, setView] = useState<AppView>('library')
@@ -66,6 +72,7 @@ export function FolioProvider({ children }: { children: ReactNode }) {
   const [importError, setImportError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [activeBookId, setActiveBookId] = useState<string | null>(null)
+  const [readerTargetPage, setReaderTargetPage] = useState<ReaderTarget | null>(null)
   const [theme, setThemeState] = useState<ThemeId>('kindle')
 
   // Restore the persisted theme once. Any persisted ThemeId — including
@@ -174,13 +181,16 @@ export function FolioProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const openBook = useCallback(
-    async (bookId: string) => {
+    async (bookId: string, targetPage?: number) => {
       setActiveBookId(bookId)
+      setReaderTargetPage(targetPage ? { bookId, page: targetPage } : null)
       setView('reader')
       await touchBookOpened(bookId)
     },
     [touchBookOpened],
   )
+
+  const clearReaderTargetPage = useCallback(() => setReaderTargetPage(null), [])
 
   const closeReader = useCallback((nextView: AppView = 'library') => {
     setActiveBookId(null)
@@ -237,6 +247,8 @@ export function FolioProvider({ children }: { children: ReactNode }) {
       importing,
       importPdf,
       openBook,
+      readerTargetPage,
+      clearReaderTargetPage,
       closeReader,
       activeBookId,
       theme,
@@ -261,6 +273,8 @@ export function FolioProvider({ children }: { children: ReactNode }) {
       importing,
       importPdf,
       openBook,
+      readerTargetPage,
+      clearReaderTargetPage,
       closeReader,
       activeBookId,
       theme,

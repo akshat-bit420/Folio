@@ -53,6 +53,20 @@
     --progress: #d9a15c;
     --progress-track: rgb(234 217 195 / 0.1);
     --highlight: rgb(217 161 92 / 0.32);
+    /* Highlighter inks (see kindle.css) — amber and rose keep their tuned
+       warm washes; sage and sky are raised to the same boldness as rose
+       (saturated base + stronger wash) so no ink reads anemic on the
+       coffee page. Solid tokens feed the picker dots. */
+    --hl-amber: rgb(160 116 40 / 0.38);
+    --hl-sage: rgb(70 138 72 / 0.42);
+    --hl-rose: rgb(168 88 100 / 0.32);
+    --hl-sky: rgb(48 116 172 / 0.42);
+    --hl-amber-solid: rgb(146 106 36);
+    --hl-sage-solid: rgb(70 138 72);
+    --hl-rose-solid: rgb(158 78 92);
+    --hl-sky-solid: rgb(48 116 172);
+    --swatch-ring: rgb(58 42 24 / 0.5);
+    --swatch-ring-width: 2px;
     --annotation: #d9a15c;
     --annotation-wash: rgb(217 161 92 / 0.24);
     --accent-active: #845415;
