@@ -9,8 +9,8 @@
 
 .highlight {
   position: absolute;
-  background: var(--highlight);
-  /* mix-blend-mode: multiply; */
+  /* The wash color resolves through the theme's --hl-<ink> variable, set
+     inline per span in OverlayLayer.tsx (falling back to --highlight). */
   border-radius: 2px;
   pointer-events: none;
 }
@@ -25,6 +25,16 @@
   box-sizing: border-box;
   pointer-events: auto;
   cursor: pointer;
+}
+
+/* The marker is drawn at the captured rect's true height (one text row) —
+   inflating the box for clickability made it overrun a line below the
+   selected text. The pseudo-element restores the fat click target without
+   moving anything the user can see. */
+.annotation::after {
+  content: '';
+  position: absolute;
+  inset: -0.45em -0.2em;
 }
 
 .annotation:hover,
@@ -67,4 +77,4 @@
 :global([data-theme='lamplight']) .annotation:hover,
 :global([data-theme='lamplight']) .annotationActive {
   background-color: rgb(217 138 67 / 0.44);
-}
+} 

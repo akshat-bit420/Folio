@@ -12,13 +12,16 @@ import type {
   Annotation,
   Bookmark,
   Highlight,
+  HighlightColor,
   MarkupTool,
   ReadingProgress,
 } from '../types/models'
+import { diag } from '../utils/diag'
 import { clearBrowserSelection, type PageSelection } from '../utils/selection'
 import { nowIso, percentForPage } from '../utils/time'
 import { AnnotationComposer } from './AnnotationComposer'
 import { AnnotationPopover } from './AnnotationPopover'
+import { MarksPanel } from './MarksPanel'
 import { OutlinePanel } from './OutlinePanel'
 import { PdfEngine, PAGE_FILTER_BAKED, type OutlineEntry } from './pdf/PdfEngine'
 import { PdfViewport } from './PdfViewport'
@@ -49,7 +52,7 @@ const SPREAD_MIN_SCALE = 0.25
 // Padding + gutter of the spread layout. MUST stay in sync with
 // .pageWrapSpread / .bookCover in ReaderScreen.module.css — the auto-fit
 // subtracts them from the measured stage box.
-const SPREAD_PAD_X = 108 // 28px left + 28px right wrap padding + 26px cover overhang each side
+const SPREAD_PAD_X = 84 // 16px left + 16px right wrap padding + 26px cover overhang each side
 const SPREAD_PAD_Y = 96 // 32px top + 20px bottom wrap padding + 18px top / 26px bottom cover overhang
 // Cover-first fit: the spread targets this share of the stage WIDTH even
 // when that overflows the height a little (see fitSpread), but never grows
@@ -63,11 +66,32 @@ const SPREAD_GAP = 0 // the two sheets meet at the spine; the gutter overlay sha
 // left, odd recto on the right, cover on its own).
 const leftPageOf = (page: number) => (page <= 1 || page % 2 === 0 ? page : page - 1)
 
+// crypto.randomUUID only exists in secure contexts (localhost, https). A copy
+// served over the LAN (http://<ip>) has none — the very first line of every
+// save would throw and, being unobserved, die silently. Fall back instead.
+function newId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+// Highlighter inks for the palette, in palette order.
+const HIGHLIGHT_INKS: HighlightColor[] = ['amber', 'sage', 'rose', 'sky']
+const SWATCH_CLASS: Record<HighlightColor, string> = {
+  amber: styles.swAmber,
+  sage: styles.swSage,
+  rose: styles.swRose,
+  sky: styles.swSky,
+}
+
 export function ReaderScreen() {
   const {
     activeBookId,
     books,
+    clearReaderTargetPage,
     closeReader,
+    readerTargetPage,
     refreshProgress,
     showHint,
     theme,
@@ -103,6 +127,11 @@ export function ReaderScreen() {
   const [sequenceIndex, setSequenceIndex] = useState(0)
   const [scale, setScale] = useState(1)
   const scaleRef = useRef(1)
+  // Timestamp of the last scale change (manual zoom or auto-fit). The stage
+  // ResizeObserver uses it to tell its own echo apart from a real resize —
+  // see the observer effect below for the full story.
+  const scaleChangeAtRef = useRef(0)
+  const refitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [pageInput, setPageInput] = useState('1')
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
   const [highlights, setHighlights] = useState<Highlight[]>([])
@@ -114,6 +143,17 @@ export function ReaderScreen() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [outline, setOutline] = useState<OutlineEntry[]>([])
   const [outlineOpen, setOutlineOpen] = useState(false)
+  const [marksOpen, setMarksOpen] = useState(false)
+  const [hlColor, setHlColor] = useState<HighlightColor>('amber')
+  // saveHighlight reads the ink through a ref: applySelection/handleTool are
+  // memoized, and a captured state would fire with a stale color.
+  const hlColorRef = useRef<HighlightColor>('amber')
+  hlColorRef.current = hlColor
+  // One-shot jump from the Notebook (openBook(bookId, page)). Read by the
+  // load effect through the ref — putting it in the effect deps would
+  // re-open the book every time it is set or cleared.
+  const readerTargetRef = useRef(readerTargetPage)
+  readerTargetRef.current = readerTargetPage
 
   const sequence = useMemo(() => buildPdfSequence(pageCount), [pageCount])
 
@@ -201,6 +241,7 @@ export function ReaderScreen() {
       setPageCount(count)
       setOutline([])
       setOutlineOpen(false)
+      setMarksOpen(false)
       // The outline resolves over several worker round trips and is only
       // chrome, not content — fetch it in the background so the reader's
       // first paint never waits on it.
@@ -214,20 +255,29 @@ export function ReaderScreen() {
         })
       const items = buildPdfSequence(count)
       const stored = await progressRepo.get(bookId)
-      const page = Math.min(Math.max(stored?.lastPdfPage ?? 1, 1), Math.max(count, 1))
+      // A Notebook click lands on its page instead of the resume point.
+      // One-shot: consumed here so a later re-open resumes normally.
+      const targetPage =
+        readerTargetRef.current?.bookId === bookId ? readerTargetRef.current.page : null
+      if (targetPage != null) clearReaderTargetPage()
+      const page = Math.min(Math.max(targetPage ?? stored?.lastPdfPage ?? 1, 1), Math.max(count, 1))
       // Trust the stored sequence index only when it still maps back to the
       // stored page; a stale or foreign record would otherwise land the
       // reader on a page that disagrees with the one we just restored.
       const index =
-        stored != null && pdfPageAt(items, stored.sequenceIndex) === stored.lastPdfPage
-          ? stored.sequenceIndex
-          : indexForPdfPage(items, page)
+        targetPage != null
+          ? indexForPdfPage(items, page)
+          : stored != null && pdfPageAt(items, stored.sequenceIndex) === stored.lastPdfPage
+            ? stored.sequenceIndex
+            : indexForPdfPage(items, page)
       sequenceIndexRef.current = index
       pageRef.current = page
       setSequenceIndex(index)
       setPageNumber(page)
       setPageInput(String(page))
-      if (stored && page > 1) {
+      if (targetPage != null) {
+        showHint(`Opened at page ${page} of ${count}`)
+      } else if (stored && page > 1) {
         showHint(`Resumed at page ${page} of ${count}`)
       }
 
@@ -695,6 +745,9 @@ export function ReaderScreen() {
     (next: number) => {
       const floor = spread ? SPREAD_MIN_SCALE : MIN_SCALE
       const clamped = Number(Math.min(MAX_SCALE, Math.max(floor, next)).toFixed(2))
+      // Stamp before the state lands: the box change that follows (and any
+      // scrollbar it toggles) is this zoom's own echo, not a resize.
+      scaleChangeAtRef.current = performance.now()
       setScale(clamped)
       scaleRef.current = clamped
       if (spread) spreadScaleRef.current = clamped
@@ -748,6 +801,9 @@ export function ReaderScreen() {
         ),
       )
       spreadScaleRef.current = clamped
+      // Stamp: this fit's own box echo (scrollbars appearing/disappearing
+      // as the fitted scale lands) must not re-trigger the observer.
+      scaleChangeAtRef.current = performance.now()
       setScale(clamped)
       scaleRef.current = clamped
       void persistProgress(pageRef.current, sequenceIndexRef.current, clamped)
@@ -766,15 +822,46 @@ export function ReaderScreen() {
 
   // Re-fit when the stage box itself changes (window resize, outline panel
   // slide) — observing the stage rather than the window catches both.
+  //
+  // v45.2: the observer must NOT re-fit on box changes the zoom itself
+  // caused. On Windows the classic scrollbars take layout space, so a
+  // manual zoom that toggles a scrollbar changes the stage's client box;
+  // re-fitting then snapped the manual zoom back to auto-fit, the
+  // scrollbar disappeared, the box changed again — the zoom fought the
+  // auto-fit in an oscillation, each flip forcing a full page re-render
+  // (the "choppy +/- zoom" report; the recording shows the size jumping
+  // fit → huge → medium → settle instead of stepping). Headless verify
+  // never caught it: headless Chromium uses overlay scrollbars, which
+  // take no space, so the loop never triggered there. Two guards:
+  //   - epoch guard: ignore observer bursts for a short window after any
+  //     scale change (changeScale AND fitSpread stamp scaleChangeAtRef) —
+  //     a box change that is our own overflow echo never re-fits;
+  //   - debounce: a scrollbar toggle pair settles before we measure.
+  // Genuine resizes after the window settles still re-fit, and the
+  // scrollbar-gutter:stable rule on .stage removes the most common
+  // trigger (the vertical gutter) at the source.
   useEffect(() => {
     if (!spread) return
     const stage = stageRef.current
     if (!stage || typeof ResizeObserver === 'undefined') return
+    const SCALE_ECHO_MS = 450
     const observer = new ResizeObserver(() => {
-      void fitSpreadRef.current()
+      if (performance.now() - scaleChangeAtRef.current < SCALE_ECHO_MS) return
+      if (refitTimerRef.current) clearTimeout(refitTimerRef.current)
+      refitTimerRef.current = setTimeout(() => {
+        refitTimerRef.current = null
+        if (performance.now() - scaleChangeAtRef.current < SCALE_ECHO_MS) return
+        void fitSpreadRef.current()
+      }, 150)
     })
     observer.observe(stage)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      if (refitTimerRef.current) {
+        clearTimeout(refitTimerRef.current)
+        refitTimerRef.current = null
+      }
+    }
   }, [spread])
 
   // Swap layouts, remembering each layout's own zoom so toggling back and
@@ -848,7 +935,7 @@ export function ReaderScreen() {
   async function saveHighlight(selection: PageSelection) {
     if (!book) return
     const highlight: Highlight = {
-      id: crypto.randomUUID(),
+      id: newId(),
       bookId: book.id,
       anchor: {
         // The viewport tags each capture with the page it was drawn on —
@@ -857,10 +944,21 @@ export function ReaderScreen() {
         selectedText: selection.selectedText,
         rects: selection.rects,
       },
+      color: hlColorRef.current,
       createdAt: nowIso(),
     }
-    await highlightsRepo.put(highlight)
-    setHighlights((current) => [...current, highlight])
+    try {
+      await highlightsRepo.put(highlight)
+      setHighlights((current) => [...current, highlight])
+      diag('hl-saved', `page=${highlight.anchor.pageNumber} rects=${selection.rects.length}`)
+    } catch (error) {
+      // The caller observes nothing (`void saveHighlight`), so a failed write
+      // used to end as a silent no-op: the selection cleared, the tool exited
+      // and no highlight ever appeared — no hint, no log, nothing to debug.
+      console.error('Folio: highlight save failed', error)
+      diag('hl-failed', String(error).slice(0, 120))
+      showHint('Could not save the highlight — check the browser console')
+    }
   }
 
   const bookmarked = bookmarks.some((item) => item.pageNumber === pageNumber)
@@ -874,7 +972,7 @@ export function ReaderScreen() {
       return
     }
     const bookmark: Bookmark = {
-      id: crypto.randomUUID(),
+      id: newId(),
       bookId: book.id,
       pageNumber,
       createdAt: nowIso(),
@@ -1065,11 +1163,24 @@ export function ReaderScreen() {
   }
 
   return (
-    <div className={outlineOpen ? `${styles.shell} ${styles.shellPanel}` : styles.shell}>
+    <div
+      className={
+        outlineOpen || marksOpen ? `${styles.shell} ${styles.shellPanel}` : styles.shell
+      }
+    >
       <ReaderRail
         outlineAvailable={outline.length > 0}
         outlineOpen={outlineOpen}
-        onToggleOutline={() => setOutlineOpen((open) => !open)}
+        onToggleOutline={() => {
+          setMarksOpen(false)
+          setOutlineOpen((open) => !open)
+        }}
+        marksAvailable={highlights.length + annotations.length > 0}
+        marksOpen={marksOpen}
+        onToggleMarks={() => {
+          setOutlineOpen(false)
+          setMarksOpen((open) => !open)
+        }}
       />
       {outlineOpen ? (
         <OutlinePanel
@@ -1077,6 +1188,22 @@ export function ReaderScreen() {
           pageNumber={pageNumber}
           onJump={jumpToPage}
           onClose={() => setOutlineOpen(false)}
+        />
+      ) : null}
+      {marksOpen ? (
+        <MarksPanel
+          highlights={highlights}
+          annotations={annotations}
+          onJump={jumpToPage}
+          onDeleteHighlight={(id) => {
+            void highlightsRepo.remove(id)
+            setHighlights((current) => current.filter((item) => item.id !== id))
+          }}
+          onDeleteAnnotation={(id) => {
+            void annotationsRepo.remove(id)
+            setAnnotations((current) => current.filter((item) => item.id !== id))
+          }}
+          onClose={() => setMarksOpen(false)}
         />
       ) : null}
       <div ref={stageRef} className={styles.stage} onClick={dismissSettings}>
@@ -1139,8 +1266,20 @@ export function ReaderScreen() {
             }
             onClick={() => setTheme('kindle')}
           >
-            Kindle
-            <span className={styles.themeOptionSub}>Warm e-ink monochrome</span>
+            E-Ink Paper
+            <span className={styles.themeOptionSub}>E-ink device grey, flat bezel chrome</span>
+          </button>
+          <button
+            type="button"
+            className={
+              theme === 'paper'
+                ? `${styles.themeOption} ${styles.themeOptionActive}`
+                : styles.themeOption
+            }
+            onClick={() => setTheme('paper')}
+          >
+            Paper White
+            <span className={styles.themeOptionSub}>Clean bright book page, green accent</span>
           </button>
           <button
             type="button"
@@ -1151,8 +1290,8 @@ export function ReaderScreen() {
             }
             onClick={() => setTheme('dark')}
           >
-            Dark e-ink
-            <span className={styles.themeOptionSub}>True-black room, visible page sheet</span>
+            Midnight
+            <span className={styles.themeOptionSub}>Navy-black room, violet accent</span>
           </button>
           <button
             type="button"
@@ -1163,8 +1302,8 @@ export function ReaderScreen() {
             }
             onClick={() => setTheme('lamplight')}
           >
-            Lamplight
-            <span className={styles.themeOptionSub}>Warm tungsten, low-glare night</span>
+            Sepia
+            <span className={styles.themeOptionSub}>Cream pages, amber evening</span>
           </button>
           <p className={styles.settingsLabel}>Layout</p>
           <button
@@ -1192,6 +1331,27 @@ export function ReaderScreen() {
             Restart from page 1
             <span className={styles.themeOptionSub}>Clears this book's resume point</span>
           </button>
+        </div>
+      ) : null}
+
+      {tool === 'highlight' ? (
+        <div className={styles.palette} role="radiogroup" aria-label="Highlight color">
+          {HIGHLIGHT_INKS.map((ink) => (
+            <button
+              key={ink}
+              type="button"
+              role="radio"
+              aria-checked={hlColor === ink}
+              aria-label={`${ink} highlighter`}
+              title={`${ink[0].toUpperCase()}${ink.slice(1)} highlighter`}
+              className={
+                hlColor === ink
+                  ? `${styles.swatch} ${SWATCH_CLASS[ink]} ${styles.swatchOn}`
+                  : `${styles.swatch} ${SWATCH_CLASS[ink]}`
+              }
+              onClick={() => setHlColor(ink)}
+            />
+          ))}
         </div>
       ) : null}
 
@@ -1273,7 +1433,7 @@ export function ReaderScreen() {
           }}
           onSave={(body) => {
             const annotation: Annotation = {
-              id: crypto.randomUUID(),
+              id: newId(),
               bookId: book.id,
               anchor: {
                 pageNumber: selectionPage(pendingAnnotation, pageRef.current),
