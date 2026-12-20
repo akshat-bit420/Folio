@@ -11,7 +11,7 @@ import styles from './AppHeader.module.css'
 
 const NAV: { view: AppView; label: string }[] = [
   { view: 'library', label: 'Library' },
-  { view: 'notes', label: 'Notes' },
+  { view: 'notes', label: 'Notebook' },
   { view: 'activity', label: 'Activity' },
 ]
 
