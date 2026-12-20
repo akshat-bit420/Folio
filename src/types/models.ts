@@ -1,4 +1,4 @@
-export type ThemeId = 'kindle' | 'dark' | 'lamplight'
+export type ThemeId = 'kindle' | 'dark' | 'lamplight' | 'paper'
 
 export type AppView = 'library' | 'notes' | 'activity' | 'reader'
 
@@ -46,10 +46,14 @@ export type TextAnchor = {
   itemEnd?: number
 }
 
+/** Highlighter inks. Older saved highlights have no color — they read as amber. */
+export type HighlightColor = 'amber' | 'sage' | 'rose' | 'sky'
+
 export type Highlight = {
   id: string
   bookId: string
   anchor: TextAnchor
+  color?: HighlightColor
   createdAt: string
 }
 
