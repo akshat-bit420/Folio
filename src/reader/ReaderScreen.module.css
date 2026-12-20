@@ -22,24 +22,29 @@
   height: 100svh;
   background: var(--surface);
   overflow: auto;
+  /* Classic scrollbars (Windows) take layout space: without a reserved
+     gutter, the first zoom step that overflows toggles the vertical
+     scrollbar and CHANGES the stage's client box — which the auto-fit
+     observer sees as a resize and answers by snapping the zoom back, the
+     scrollbar disappears, the box changes again… the zoom fights the
+     auto-fit (the choppy +/- report). Reserving the gutter keeps the box
+     stable so only genuine resizes reach the observer. The horizontal
+     scrollbar has no gutter control; the observer's own scale-echo guard
+     covers that toggle. */
+  scrollbar-gutter: stable;
 }
 
 .pageWrap {
   position: relative;
-  /* Grow WITH the book instead of staying pinned to the stage width. A
-     centred flex child that is wider than its container overflows BOTH
-     sides, and the left overflow sits before the stage's scroll origin, so
-     it can never be scrolled to — zooming in clipped the left cover and the
-     only way to see it was to zoom back out. Sizing the wrapper to its
-     content (and never narrower than the stage) keeps the book centred in
-     the wrapper while making the whole thing a real, scrollable box: the
-     left edge stays at scrollLeft 0 and the right edge is reachable. */
-  width: max-content;
-  min-width: 100%;
   min-height: 100svh;
   display: flex;
   align-items: flex-start;
-  justify-content: center;
+  /* `safe` centering: past the fit the book must overflow toward the scroll
+     origin's FAR side only. Plain `center` splits the overflow across BOTH
+     edges, and the half before the scroll origin can never be scrolled into
+     view (scrollLeft cannot go negative) — the zoomed-in spread lost its
+     left edge for good. */
+  justify-content: safe center;
   padding: 72px 40px 64px;
 }
 
@@ -48,15 +53,13 @@
    auto-fit subtracts them from the measured stage box. The two sheets meet
    at the spine (gap 0); the book shell below wraps them. min-height (not
    height) keeps the wrapper growable, so zooming past the fit scrolls
-   naturally instead of clipping the pages.
-   The 28px side padding is deliberately >= the 26px cover overhang: when
-   zoom pushes the book past the stage the wrapper is left-anchored, and
-   anything left of the padding would fall outside the scroll origin and be
-   unreachable. */
+   naturally instead of clipping the pages. */
 .pageWrapSpread {
-  align-items: center;
+  /* safe: same overflow rule as .pageWrap — a zoomed spread taller than the
+     stage must never strand its top edge above the scroll origin. */
+  align-items: safe center;
   gap: 0;
-  padding: 32px 28px 20px;
+  padding: 32px 16px 20px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -426,4 +429,58 @@
 .settingsAction:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* Highlighter palette (Phase 2): a small pill of ink dots that shows while
+   the highlight tool is armed. Each dot paints the theme's wash over the
+   page tone — exactly the mark the ink leaves on paper. */
+.palette {
+  position: fixed;
+  bottom: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 41;
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--chrome);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  /* The ring width and tone are per-theme (--swatch-ring*) so the light
+     themes get a clearly visible 2px border around their solid inks while
+     the dark theme keeps its original 1px hairline. */
+  border: var(--swatch-ring-width, 1px) solid var(--swatch-ring, var(--border-strong));
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* Picker dots read as inks, not as the wash they leave: solid saturated
+   color where the theme defines --hl-<ink>-solid, falling back to the
+   wash-over-paper blend for themes without the token. */
+.swAmber {
+  background: linear-gradient(var(--hl-amber-solid, var(--hl-amber)), var(--hl-amber-solid, var(--hl-amber))) var(--paper);
+}
+
+.swSage {
+  background: linear-gradient(var(--hl-sage-solid, var(--hl-sage)), var(--hl-sage-solid, var(--hl-sage))) var(--paper);
+}
+
+.swRose {
+  background: linear-gradient(var(--hl-rose-solid, var(--hl-rose)), var(--hl-rose-solid, var(--hl-rose))) var(--paper);
+}
+
+.swSky {
+  background: linear-gradient(var(--hl-sky-solid, var(--hl-sky)), var(--hl-sky-solid, var(--hl-sky))) var(--paper);
+}
+
+.swatchOn {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
 } 
