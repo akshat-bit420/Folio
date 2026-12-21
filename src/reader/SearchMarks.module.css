@@ -1,0 +1,24 @@
+/* Temporary in-book search marks (Phase 3.5). Sits inside the page sheet,
+   above the real-highlight overlay. Every color resolves through theme
+   variables; the wash blends like ink on paper in light themes and stays
+   matte in dark. The layer never captures pointer events, so text selection
+   and highlighting work straight through it. */
+
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mark {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--search-hit);
+  mix-blend-mode: var(--search-hit-blend, multiply);
+}
+
+.markActive {
+  background: var(--search-hit-active);
+  mix-blend-mode: var(--search-hit-blend, multiply);
+  box-shadow: 0 0 0 1.5px var(--search-hit-active);
+} 
