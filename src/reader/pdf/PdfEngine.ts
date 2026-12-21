@@ -105,8 +105,10 @@ type PageText = {
  * map back to the raw string: NFD-decompose, strip combining marks, fold to
  * lowercase, collapse whitespace runs into one space. Whitespace is mapped
  * to the raw index of the character that follows it, so a match starting on
- * the collapsed space still resolves to a real raw offset. */
-function normalizeWithMap(raw: string): { text: string; map: number[] } {
+ * the collapsed space still resolves to a real raw offset.
+ * Exported for SearchMarks: the page overlay must fold text EXACTLY the way
+ * searchText does, or the marks it draws will not be the matches listed. */
+export function normalizeWithMap(raw: string): { text: string; map: number[] } {
   const out: string[] = []
   const map: number[] = []
   let pendingSpace = false

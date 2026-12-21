@@ -20,6 +20,13 @@
  * reads it.
  */
 [data-theme='paper'] {
+  /* In-book search hits (Phase 3.5): a saturated orange wash, distinct from
+     the four yellow/amber highlighter inks; multiply-blended onto the page
+     (blend set in SearchMarks.module.css defaults to multiply). The active
+     match is denser and carries a ring. */
+  --search-hit: rgb(224 122 20 / 0.38);
+  --search-hit-active: rgb(224 122 20 / 0.55);
+
   --surface: #e9e7e2;
   /* The page IS the engine's white bitmap — --paper dresses the page
      backing, the annotation wells and the turn faces, a step off pure

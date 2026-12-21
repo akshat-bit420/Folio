@@ -37,6 +37,13 @@
  */
 :root,
 [data-theme='kindle'] {
+  /* In-book search hits (Phase 3.5): a saturated orange wash, distinct from
+     the four yellow/amber highlighter inks; multiply-blended onto the page
+     (blend set in SearchMarks.module.css defaults to multiply). The active
+     match is denser and carries a ring. */
+  --search-hit: rgb(224 122 20 / 0.38);
+  --search-hit-active: rgb(224 122 20 / 0.55);
+
   --surface: #d6d3c6;
   /* Page tone AFTER the wash: white paper × rgb(200 196 174 / 0.42)
      lands on exactly #e8e6dd. --paper dresses the page backing, the

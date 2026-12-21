@@ -34,6 +34,14 @@
  * legacy token; the engine no longer reads it.
  */
 :root[data-theme='dark'] {
+  /* In-book search hits (Phase 3.5): matte translucent orange at normal
+     blend (multiply would sink into the dark page and lose the text
+     contrast). Composite against --paper verified >= 4.5:1 against --ink
+     for both washes (5.56:1 / 4.86:1). */
+  --search-hit: rgb(210 125 42 / 0.32);
+  --search-hit-active: rgb(226 141 52 / 0.35);
+  --search-hit-blend: normal;
+
   --surface: #0d0d12;
   /* Page tone AFTER the sheet filter: white paper through
      invert(0.84) → brightness(0.96) lands on ~#272727. --paper dresses

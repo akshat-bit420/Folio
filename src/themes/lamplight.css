@@ -27,6 +27,13 @@
  * the engine no longer reads it.
  */
 :root[data-theme='lamplight'] {
+  /* In-book search hits (Phase 3.5): a saturated orange wash, distinct from
+     the four yellow/amber highlighter inks; multiply-blended onto the page
+     (blend set in SearchMarks.module.css defaults to multiply). The active
+     match is denser and carries a ring. */
+  --search-hit: rgb(224 122 20 / 0.38);
+  --search-hit-active: rgb(224 122 20 / 0.55);
+
     --surface: #372c20;
     /* Page tone AFTER the coffee wash: white paper × rgb(198 157 86 /
        0.42) lands on exactly #e7d6b8 — the coffee-tan sepia paper.

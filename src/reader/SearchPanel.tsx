@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PdfEngine, type SearchMatch } from './pdf/PdfEngine'
+import type { SearchMarksState } from './SearchMarks'
 import styles from './SearchPanel.module.css'
 
 type Status = 'idle' | 'scanning' | 'done' | 'noText'
@@ -9,6 +10,9 @@ type SearchPanelProps = {
   pageCount: number
   onClose: () => void
   onJump: (page: number) => void
+  /** Reports the settled query + selected match (as a per-page ordinal) so
+   * the page overlay can draw temporary search marks. null clears them. */
+  onMarksChange?: (state: SearchMarksState | null) => void
 }
 
 const DEBOUNCE_MS = 250
@@ -18,7 +22,7 @@ const DEBOUNCE_MS = 250
  * 250 ms debounced query, one AbortController per run cancelled by the next
  * keystroke or by closing, progress while scanning, and keyboard stepping
  * through results (Up/Down, Enter/Shift+Enter, Esc closes). */
-export function SearchPanel({ engine, pageCount, onClose, onJump }: SearchPanelProps) {
+export function SearchPanel({ engine, pageCount, onClose, onJump, onMarksChange }: SearchPanelProps) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<Status>('idle')
   const [matches, setMatches] = useState<SearchMatch[]>([])
@@ -95,6 +99,22 @@ export function SearchPanel({ engine, pageCount, onClose, onJump }: SearchPanelP
     }, DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
   }, [query, run])
+
+  // Marks reporting: only settled results (status done, no error) reach the
+  // page overlay, keyed by the query that PRODUCED these matches. The active
+  // match is the selected row, translated to a per-page ordinal so the
+  // overlay can draw that one stronger.
+  useEffect(() => {
+    if (!onMarksChange) return
+    if (status !== 'done' || matches.length === 0) {
+      onMarksChange(null)
+      return
+    }
+    const current = matches[Math.min(selected, matches.length - 1)]
+    const ordinal = matches.filter((m) => m.page === current.page && m.index < current.index)
+      .length
+    onMarksChange({ query: queryRef.current, active: { page: current.page, ordinal } })
+  }, [status, matches, selected, onMarksChange])
 
   const jumpTo = useCallback(
     (index: number) => {

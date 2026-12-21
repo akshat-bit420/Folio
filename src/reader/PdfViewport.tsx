@@ -4,6 +4,7 @@ import type { Annotation, Highlight } from '../types/models'
 import { diag } from '../utils/diag'
 import { PdfEngine } from './pdf/PdfEngine'
 import { OverlayLayer } from './OverlayLayer'
+import { SearchMarks, type SearchMarksState } from './SearchMarks'
 import { capturePageSelection, getTextLayerState, type PageSelection } from '../utils/selection'
 import './pdf/textLayer.css'
 import styles from './PdfViewport.module.css'
@@ -22,6 +23,9 @@ type PdfViewportProps = {
   activeAnnotationId: string | null
   onSelectAnnotation: (id: string | null) => void
   onSelection: (selection: PageSelection | null) => void
+  /** Temporary search marks (Phase 3.5): settled query + active match.
+   * Optional; absent/empty means the layer renders nothing at all. */
+  searchMarks?: SearchMarksState | null
   onPainted?: () => void
   /* The 2D flip-in cue (280ms opacity dip on the page container) belongs to
      plain page changes. When the spread-mode 3D flip owns the transition the
@@ -61,6 +65,7 @@ export function PdfViewport({
   onSelection,
   onPainted,
   suppressFlipCue,
+  searchMarks,
   children,
 }: PdfViewportProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -415,6 +420,10 @@ export function PdfViewport({
           activeAnnotationId={activeAnnotationId}
           onSelectAnnotation={onSelectAnnotation}
         />
+        {/* Temporary search marks (Phase 3.5): a separate layer above the
+            real highlights, pointer-events none, never persisted. Renders
+            nothing when the search panel is closed or the query is empty. */}
+        <SearchMarks pageNumber={pageNumber} state={searchMarks ?? null} />
         {/* Lamplight's warm multiply wash. Transparent unless the theme
             sets --page-tint; blends only within .sheet (the filter on it
             isolates the group), above canvas + text + annotations. */}

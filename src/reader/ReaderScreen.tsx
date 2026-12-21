@@ -24,6 +24,7 @@ import { AnnotationPopover } from './AnnotationPopover'
 import { MarksPanel } from './MarksPanel'
 import { OutlinePanel } from './OutlinePanel'
 import { SearchPanel } from './SearchPanel'
+import type { SearchMarksState } from './SearchMarks'
 import { PdfEngine, PAGE_FILTER_BAKED, type OutlineEntry } from './pdf/PdfEngine'
 import { PdfViewport } from './PdfViewport'
 import { buildPdfSequence, indexForPdfPage, pdfPageAt } from './readingSequence'
@@ -146,6 +147,9 @@ export function ReaderScreen() {
   const [outlineOpen, setOutlineOpen] = useState(false)
   const [marksOpen, setMarksOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  // Temporary search marks fed to the page viewports (Phase 3.5): the
+  // settled query + the selected match. Cleared whenever the panel closes.
+  const [searchMarks, setSearchMarks] = useState<SearchMarksState | null>(null)
   const [hlColor, setHlColor] = useState<HighlightColor>('amber')
   // saveHighlight reads the ink through a ref: applySelection/handleTool are
   // memoized, and a captured state would fire with a stale color.
@@ -937,6 +941,12 @@ export function ReaderScreen() {
     return () => window.removeEventListener('keydown', onFindKey)
   }, [])
 
+  // Search marks live only while the panel is open: closing it (rail toggle,
+  // Esc, book load, reader exit) wipes the query and the marks immediately.
+  useEffect(() => {
+    if (!searchOpen) setSearchMarks(null)
+  }, [searchOpen])
+
   const applySelection = useCallback(
     (selection: PageSelection | null) => {
       if (!selection) {
@@ -1158,6 +1168,7 @@ export function ReaderScreen() {
       onSelection={applySelection}
       onPainted={onViewportPainted}
       suppressFlipCue={turn !== null}
+      searchMarks={searchMarks}
     >
       {activeAnnotation && activeAnnotation.anchor.pageNumber === page ? (
         <AnnotationPopover
@@ -1227,6 +1238,7 @@ export function ReaderScreen() {
           pageCount={pageCount}
           onClose={() => setSearchOpen(false)}
           onJump={jumpToPage}
+          onMarksChange={setSearchMarks}
         />
       ) : null}
       {outlineOpen ? (
