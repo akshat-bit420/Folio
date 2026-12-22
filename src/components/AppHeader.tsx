@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'react'
 import { useFolio } from '../app/FolioContext'
 import { ThemePopover } from './ThemePopover'
+import { InstallButton } from './InstallButton'
 import type { AppView } from '../types/models'
 import styles from './AppHeader.module.css'
 
@@ -69,6 +70,7 @@ export function AppHeader({ importing, onAddPdf }: AppHeaderProps) {
           />
           <kbd className={styles.kbd}>Ctrl K</kbd>
         </label>
+        <InstallButton />
         <ThemePopover />
         <button type="button" className={styles.add} onClick={onAddPdf} disabled={importing}>
           {importing ? 'Importing…' : '+ Add PDF'}

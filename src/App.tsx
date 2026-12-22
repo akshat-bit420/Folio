@@ -4,6 +4,7 @@ import { AppHeader } from './components/AppHeader'
 import { LibraryPage } from './pages/LibraryPage'
 import { NotebookPage } from './pages/NotebookPage'
 import { ReaderScreen } from './reader/ReaderScreen'
+import { PwaToasts } from './pwa/PwaToasts'
 // import './themes/notes.css'
 
 function Hint() {
@@ -44,6 +45,7 @@ function Shell() {
         </section>
       ) : null}
       <Hint />
+      <PwaToasts />
     </>
   )
 }

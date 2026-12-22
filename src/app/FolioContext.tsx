@@ -24,6 +24,7 @@ import type {
 } from '../types/models'
 import { nowIso } from '../utils/time'
 import { diag } from '../utils/diag'
+import { requestPersistentStorage } from '../utils/persist'
 
 type FolioContextValue = {
   ready: boolean
@@ -170,6 +171,9 @@ export function FolioProvider({ children }: { children: ReactNode }) {
           })
         }
         showHint('Added to your library')
+        // First successful import: ask the browser once to persist storage
+        // (no UI, best effort). Subsequent imports are no-ops.
+        void requestPersistentStorage()
       } catch (error) {
         console.error(error)
         setImportError("Couldn't open that PDF.")
