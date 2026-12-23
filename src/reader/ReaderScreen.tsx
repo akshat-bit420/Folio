@@ -129,10 +129,14 @@ export function ReaderScreen() {
   const [sequenceIndex, setSequenceIndex] = useState(0)
   const [scale, setScale] = useState(1)
   const scaleRef = useRef(1)
-  // Timestamp of the last scale change (manual zoom or auto-fit). The stage
-  // ResizeObserver uses it to tell its own echo apart from a real resize —
-  // see the observer effect below for the full story.
-  const scaleChangeAtRef = useRef(0)
+  // Whether the current zoom is "chosen" — restored from the reading context
+  // or set by the user — rather than a computed auto-fit baseline. While it
+  // is, stage-level box churn (classic scrollbars toggling, panels, the
+  // annotation composer) must never auto-fit it away; see the resize effect.
+  const zoomIsChosenRef = useRef(false)
+  // One-shot: the load effect restores a stored scale; the engineReady fit
+  // effect must not immediately replace it with an auto-fit.
+  const skipNextFitRef = useRef(false)
   const refitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [pageInput, setPageInput] = useState('1')
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
@@ -306,14 +310,22 @@ export function ReaderScreen() {
         const available = Math.min(stage.clientWidth - 80, 920)
         const fitted = Math.min(MAX_SCALE, Math.max(MIN_SCALE, available / size.width))
         const storedScale = stored?.scale
-        const restoredScale =
+        const hasStoredScale =
           typeof storedScale === 'number' && Number.isFinite(storedScale)
-            ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, storedScale))
-            : fitted
+        const restoredScale = hasStoredScale
+          ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, storedScale))
+          : fitted
         const restored = Number(restoredScale.toFixed(2))
         singleScaleRef.current = restored
         setScale(restored)
         scaleRef.current = restored
+        if (hasStoredScale) {
+          // The restored zoom is chosen, not a layout default: the
+          // engineReady auto-fit must not replace it (skipNextFitRef), and
+          // stage churn must not either (zoomIsChosenRef).
+          skipNextFitRef.current = true
+          zoomIsChosenRef.current = true
+        }
         // In spread mode the pill shows the left page of the restored pair.
         setPageInput(String(spreadRef.current ? leftPageOf(page) : page))
       }
@@ -752,9 +764,8 @@ export function ReaderScreen() {
     (next: number) => {
       const floor = spread ? SPREAD_MIN_SCALE : MIN_SCALE
       const clamped = Number(Math.min(MAX_SCALE, Math.max(floor, next)).toFixed(2))
-      // Stamp before the state lands: the box change that follows (and any
-      // scrollbar it toggles) is this zoom's own echo, not a resize.
-      scaleChangeAtRef.current = performance.now()
+      // The user chose this zoom: stage box churn must never auto-fit it away.
+      zoomIsChosenRef.current = true
       setScale(clamped)
       scaleRef.current = clamped
       if (spread) spreadScaleRef.current = clamped
@@ -768,10 +779,16 @@ export function ReaderScreen() {
   // gutter, then scale so the book covers the stage — preferring ~86% of
   // its WIDTH (cover-first, see SPREAD_COVER_RATIO) and letting the height
   // overflow slightly on wide screens, where the stage scrolls vertically.
-  // Runs when spread turns on, when a book becomes ready, and whenever the
-  // stage box changes (window resize, outline panel open/close). Manual
-  // zoom wins until the next one of those events.
+  // Runs when spread turns on and when a book becomes ready — but not over
+  // a zoom the load restored (skipNextFitRef) or the user chose; see the
+  // resize effect below for the full zoom-precedence story.
   const fitSpread = useCallback(async () => {
+    // A restored stored zoom is part of the reading context, not a layout
+    // default: the first fit attempt after it must not silently replace it.
+    if (skipNextFitRef.current && engineReady) {
+      skipNextFitRef.current = false
+      return
+    }
     const stage = stageRef.current
     if (!stage || !engineReady || pageCount < 1) return
     const left = leftPageRef.current
@@ -808,9 +825,9 @@ export function ReaderScreen() {
         ),
       )
       spreadScaleRef.current = clamped
-      // Stamp: this fit's own box echo (scrollbars appearing/disappearing
-      // as the fitted scale lands) must not re-trigger the observer.
-      scaleChangeAtRef.current = performance.now()
+      // The fit is the new baseline: stage churn may re-fit until the user
+      // (or a restored reading context) chooses a zoom again.
+      zoomIsChosenRef.current = false
       setScale(clamped)
       scaleRef.current = clamped
       void persistProgress(pageRef.current, sequenceIndexRef.current, clamped)
@@ -827,43 +844,36 @@ export function ReaderScreen() {
     void fitSpread()
   }, [spread, engineReady, pageCount, fitSpread])
 
-  // Re-fit when the stage box itself changes (window resize, outline panel
-  // slide) — observing the stage rather than the window catches both.
+  // Re-fit on genuine window resizes — but never over a zoom the user (or
+  // the restored reading context) chose.
   //
-  // v45.2: the observer must NOT re-fit on box changes the zoom itself
-  // caused. On Windows the classic scrollbars take layout space, so a
-  // manual zoom that toggles a scrollbar changes the stage's client box;
-  // re-fitting then snapped the manual zoom back to auto-fit, the
-  // scrollbar disappeared, the box changed again — the zoom fought the
-  // auto-fit in an oscillation, each flip forcing a full page re-render
-  // (the "choppy +/- zoom" report; the recording shows the size jumping
-  // fit → huge → medium → settle instead of stepping). Headless verify
-  // never caught it: headless Chromium uses overlay scrollbars, which
-  // take no space, so the loop never triggered there. Two guards:
-  //   - epoch guard: ignore observer bursts for a short window after any
-  //     scale change (changeScale AND fitSpread stamp scaleChangeAtRef) —
-  //     a box change that is our own overflow echo never re-fits;
-  //   - debounce: a scrollbar toggle pair settles before we measure.
-  // Genuine resizes after the window settles still re-fit, and the
-  // scrollbar-gutter:stable rule on .stage removes the most common
-  // trigger (the vertical gutter) at the source.
+  // History: this used to observe the STAGE box (to also catch the outline
+  // panel slide), guarded by a 450ms echo window, because a manual zoom
+  // toggles classic (space-taking) scrollbars and the observer then fought
+  // the zoom in an oscillation (v45.2). The echo window still let LATER box
+  // churn re-fit over the user's zoom: on Windows, the highlight/annotate
+  // flow toggles a classic scrollbar seconds after the zoom, the observer
+  // fired, and the spread snapped from the manual zoom back to auto-fit
+  // ("highlight/annotate resets my zoom"; headless verification missed it —
+  // overlay scrollbars take no layout space, so the trigger never fired
+  // there). The fix changes the semantics instead of widening the echo:
+  //   - only a real WINDOW resize re-fits (scrollbars, panels, the composer
+  //     and popovers never resize the window, so they cannot clobber zoom);
+  //   - a chosen zoom (manual or restored) wins even over window resizes,
+  //     like mainstream PDF readers; toggling spread re-fits explicitly.
   useEffect(() => {
     if (!spread) return
-    const stage = stageRef.current
-    if (!stage || typeof ResizeObserver === 'undefined') return
-    const SCALE_ECHO_MS = 450
-    const observer = new ResizeObserver(() => {
-      if (performance.now() - scaleChangeAtRef.current < SCALE_ECHO_MS) return
+    const onWindowResize = () => {
+      if (zoomIsChosenRef.current) return
       if (refitTimerRef.current) clearTimeout(refitTimerRef.current)
       refitTimerRef.current = setTimeout(() => {
         refitTimerRef.current = null
-        if (performance.now() - scaleChangeAtRef.current < SCALE_ECHO_MS) return
-        void fitSpreadRef.current()
+        if (!zoomIsChosenRef.current) void fitSpreadRef.current()
       }, 150)
-    })
-    observer.observe(stage)
+    }
+    window.addEventListener('resize', onWindowResize)
     return () => {
-      observer.disconnect()
+      window.removeEventListener('resize', onWindowResize)
       if (refitTimerRef.current) {
         clearTimeout(refitTimerRef.current)
         refitTimerRef.current = null
