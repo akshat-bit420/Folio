@@ -4,7 +4,9 @@
 .wrap {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 18px 40px 64px;
+  /* 36px under the app header: the hero gets room to breathe before the
+     page content starts (spacing rhythm 36 / 40 / 24). */
+  padding: 36px 40px 64px;
 }
 
 .kicker {
@@ -15,14 +17,16 @@
   text-transform: uppercase;
 }
 
-/* Continue reading — a card panel with the cover on the left and the
-   reading state on the right. */
+/* Continue reading — a full-width card panel (same content column as the
+   shelf grid) with the cover on the left and the reading state on the
+   right, padded generously so the hero has room to breathe. */
 .continue {
   display: flex;
   align-items: center;
-  gap: 28px;
-  max-width: 760px;
-  padding: 26px 30px;
+  gap: 32px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 32px 36px;
   background: var(--chrome);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -159,12 +163,13 @@
   font: 12px/1.4 var(--font-ui);
 }
 
-/* Shelf grid — the drop cell leads, then the book cards. */
+/* Shelf grid — a consistent 24px gap in both directions so cards never
+   look cramped. */
 .grid {
-  margin-top: 22px;
+  margin-top: 24px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 26px 22px;
+  gap: 24px;
 }
 
 .drop {
@@ -246,6 +251,71 @@
 .backupBtn:hover {
   color: var(--ink);
   border-color: var(--border-strong);
+}
+
+/* Enters select mode; sits next to Backup on the shelf toolbar. */
+.selectBtn {
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 12px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+
+.selectBtn:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+/* The select-mode bar that replaces the filter row: count, select all,
+   remove, cancel. */
+.selectBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.selectCount {
+  color: var(--ink);
+  font: 600 13px/1.4 var(--font-ui);
+}
+
+.barBtn {
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 12px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+
+.barBtn:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.removeBtn {
+  padding: 5px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--paper);
+  font: 600 12px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+
+.removeBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.removeBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .emptyActions {

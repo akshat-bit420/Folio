@@ -1,14 +1,22 @@
-import { useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useState, type DragEvent } from 'react'
 import { useFolio } from '../app/FolioContext'
 import { BackupDialog } from '../pages/BackupDialog'
+import { RemoveDialog } from '../pages/RemoveDialog'
 import { EmptyState } from '../components/EmptyState'
 import { ProgressBar } from '../components/ProgressBar'
 import { BookCard } from '../library/BookCard'
 import { CoverArt } from '../library/CoverArt'
-import { formatRelativeOpened } from '../utils/time'
+import { progressRepo } from '../storage/repos'
+import { buildPdfSequence, indexForPdfPage } from '../reader/readingSequence'
+import type { Book, ReadingProgress } from '../types/models'
+import { formatRelativeOpened, nowIso } from '../utils/time'
 import styles from './LibraryPage.module.css'
 
 type ShelfFilter = 'all' | 'reading' | 'unread' | 'finished'
+
+/** A pending removal: the ids to delete plus the titles the confirm dialog
+ * shows. Null when no confirm is on screen. */
+type RemoveRequest = { ids: string[]; titles: string[] }
 
 type LibraryPageProps = {
   // The single hidden file input lives at the Shell level (one picker for
@@ -17,10 +25,23 @@ type LibraryPageProps = {
 }
 
 export function LibraryPage({ onPickFile }: LibraryPageProps) {
-  const { books, progressById, coverUrlById, searchQuery, openBook, importPdf } = useFolio()
+  const {
+    books,
+    progressById,
+    coverUrlById,
+    searchQuery,
+    openBook,
+    importPdf,
+    renameBook,
+    removeBooks,
+    refreshProgress,
+  } = useFolio()
   const [filter, setFilter] = useState<ShelfFilter>('all')
   const [dragOver, setDragOver] = useState(false)
   const [backupOpen, setBackupOpen] = useState(false)
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [removeRequest, setRemoveRequest] = useState<RemoveRequest | null>(null)
 
   const shelfOf = (percent: number | undefined): ShelfFilter => {
     if (!percent) return 'unread'
@@ -45,6 +66,76 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
     .filter((book) => book.lastOpenedAt)
     .sort((a, b) => (b.lastOpenedAt ?? '').localeCompare(a.lastOpenedAt ?? ''))[0]
   const continueProgress = continueBook ? progressById[continueBook.id] : undefined
+
+  const exitSelect = useCallback(() => {
+    setSelectMode(false)
+    setSelectedIds(new Set())
+  }, [])
+
+  // Esc leaves select mode — but never while the remove confirm or the
+  // backup dialog is up (they handle Esc themselves).
+  useEffect(() => {
+    if (!selectMode) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !removeRequest && !backupOpen) exitSelect()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectMode, removeRequest, backupOpen, exitSelect])
+
+  const toggleSelect = (bookId: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(bookId)) next.delete(bookId)
+      else next.add(bookId)
+      return next
+    })
+  }
+
+  const selectAllShown = () => setSelectedIds(new Set(sorted.map((book) => book.id)))
+
+  const requestRemove = (ids: string[]) => {
+    const titles = sorted
+      .filter((book) => ids.includes(book.id))
+      .map((book) => book.title)
+    setRemoveRequest({ ids, titles })
+  }
+
+  const confirmRemove = async () => {
+    if (!removeRequest) return
+    await removeBooks(removeRequest.ids)
+    setRemoveRequest(null)
+    exitSelect()
+  }
+
+  const rename = (book: Book, title: string) => void renameBook(book.id, title)
+
+  const markFinished = async (book: Book) => {
+    const next: ReadingProgress = {
+      bookId: book.id,
+      lastPdfPage: book.pageCount,
+      // Map the last page through the reader's own sequence instead of
+      // assuming the sequence is 1:1 with PDF pages.
+      sequenceIndex: indexForPdfPage(buildPdfSequence(book.pageCount), book.pageCount),
+      percent: 100,
+      updatedAt: nowIso(),
+    }
+    await progressRepo.put(next)
+    refreshProgress(next)
+  }
+
+  const markUnread = async (book: Book) => {
+    // Reset to the exact state a fresh import starts from (page 1, 0%).
+    const next: ReadingProgress = {
+      bookId: book.id,
+      lastPdfPage: 1,
+      sequenceIndex: 0,
+      percent: 0,
+      updatedAt: nowIso(),
+    }
+    await progressRepo.put(next)
+    refreshProgress(next)
+  }
 
   // Drag-and-drop import works anywhere on the Library page — there is no
   // dedicated drop tile on a stocked shelf anymore, so the page itself arms
@@ -77,10 +168,23 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
     </button>
   )
 
-  // The dialog lives ABOVE the empty/stocked branch switch: a restore into
-  // an empty library repopulates the shelf mid-dialog, and the dialog must
-  // survive that transition to show its summary.
+  // The dialogs live ABOVE the empty/stocked branch switch: a restore into
+  // an empty library repopulates the shelf mid-dialog, and the dialogs must
+  // survive that transition.
   const backupDialog = backupOpen ? <BackupDialog onClose={() => setBackupOpen(false)} /> : null
+  // "Back up first" hands over to the backup dialog — the remove confirm
+  // closes and can be reopened from the book's menu afterwards.
+  const removeDialog = removeRequest ? (
+    <RemoveDialog
+      titles={removeRequest.titles}
+      onConfirm={() => void confirmRemove()}
+      onCancel={() => setRemoveRequest(null)}
+      onBackup={() => {
+        setRemoveRequest(null)
+        setBackupOpen(true)
+      }}
+    />
+  ) : null
 
   if (books.length === 0) {
     return (
@@ -158,27 +262,52 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
 
       <div className={styles.shelfHead}>
         <h2 className={styles.shelfTitle}>Your shelf</h2>
-        <div className={styles.filters}>
-          {(['all', 'reading', 'unread', 'finished'] as ShelfFilter[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={filter === key ? `${styles.filter} ${styles.filterOn}` : styles.filter}
-              onClick={() => setFilter(key)}
-            >
-              {key[0].toUpperCase() + key.slice(1)} {counts[key]}
+        {selectMode ? (
+          <div className={styles.selectBar}>
+            <span className={styles.selectCount}>{selectedIds.size} selected</span>
+            <button type="button" className={styles.barBtn} onClick={selectAllShown}>
+              Select all
             </button>
-          ))}
-        </div>
-        <span className={styles.sorted}>Sorted by recently opened</span>
-        <button
-          type="button"
-          className={styles.backupBtn}
-          onClick={() => setBackupOpen(true)}
-          aria-label="Backup and restore"
-        >
-          Backup
-        </button>
+            <button
+              type="button"
+              className={styles.removeBtn}
+              disabled={selectedIds.size === 0}
+              onClick={() => requestRemove([...selectedIds])}
+            >
+              Remove
+            </button>
+            <button type="button" className={styles.barBtn} onClick={exitSelect}>
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className={styles.filters}>
+              {(['all', 'reading', 'unread', 'finished'] as ShelfFilter[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={filter === key ? `${styles.filter} ${styles.filterOn}` : styles.filter}
+                  onClick={() => setFilter(key)}
+                >
+                  {key[0].toUpperCase() + key.slice(1)} {counts[key]}
+                </button>
+              ))}
+            </div>
+            <span className={styles.sorted}>Sorted by recently opened</span>
+            <button
+              type="button"
+              className={styles.backupBtn}
+              onClick={() => setBackupOpen(true)}
+              aria-label="Backup and restore"
+            >
+              Backup
+            </button>
+            <button type="button" className={styles.selectBtn} onClick={() => setSelectMode(true)}>
+              Select
+            </button>
+          </>
+        )}
       </div>
 
       {sorted.length === 0 ? (
@@ -194,6 +323,13 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
               progress={progressById[book.id]}
               coverUrl={coverUrlById[book.id]}
               onOpen={() => void openBook(book.id)}
+              onRename={(title) => rename(book, title)}
+              onMarkFinished={() => void markFinished(book)}
+              onMarkUnread={() => void markUnread(book)}
+              onRemove={() => requestRemove([book.id])}
+              selectMode={selectMode}
+              selected={selectedIds.has(book.id)}
+              onToggleSelect={() => toggleSelect(book.id)}
             />
           ))}
         </div>
@@ -202,6 +338,7 @@ export function LibraryPage({ onPickFile }: LibraryPageProps) {
       <p className={styles.privacy}>Everything lives on this device. No account, no upload.</p>
       </section>
       {backupDialog}
+      {removeDialog}
     </>
   )
 } 

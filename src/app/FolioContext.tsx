@@ -51,6 +51,11 @@ type FolioContextValue = {
   setTheme: (theme: ThemeId) => void
   refreshProgress: (progress: ReadingProgress) => void
   touchBookOpened: (bookId: string) => Promise<void>
+  /** Persists a new title to the books store and updates state. */
+  renameBook: (bookId: string, title: string) => Promise<void>
+  /** Deletes the given books (PDF, cover, progress, marks) from storage in
+   * one transaction and reloads the library from IndexedDB. */
+  removeBooks: (bookIds: string[]) => Promise<void>
   createNote: () => Promise<PersonalNote>
   saveNote: (note: PersonalNote) => Promise<void>
   deleteNote: (id: string) => Promise<void>
@@ -193,6 +198,33 @@ export function FolioProvider({ children }: { children: ReactNode }) {
     setBooks((current) => current.map((item) => (item.id === bookId ? next : item)))
   }, [])
 
+  const renameBook = useCallback(async (bookId: string, title: string) => {
+    const book = await booksRepo.get(bookId)
+    if (!book) return
+    const next = { ...book, title }
+    await booksRepo.put(next)
+    setBooks((current) => current.map((item) => (item.id === bookId ? next : item)))
+  }, [])
+
+  const removeBooks = useCallback(
+    async (bookIds: string[]) => {
+      if (bookIds.length === 0) return
+      await booksRepo.removeMany(bookIds)
+      // Free the removed books' cover object URLs right away (the reload
+      // below revokes the rest of the old batch through the effect cleanup;
+      // revoking twice is a no-op).
+      setCoverUrlById((current) => {
+        for (const id of bookIds) {
+          if (current[id]) URL.revokeObjectURL(current[id])
+        }
+        return current
+      })
+      reloadLibrary()
+      showHint(bookIds.length === 1 ? 'Removed from your library' : `Removed ${bookIds.length} books`)
+    },
+    [reloadLibrary, showHint],
+  )
+
   const openBook = useCallback(
     async (bookId: string, targetPage?: number) => {
       setActiveBookId(bookId)
@@ -268,6 +300,8 @@ export function FolioProvider({ children }: { children: ReactNode }) {
       setTheme,
       refreshProgress,
       touchBookOpened,
+      renameBook,
+      removeBooks,
       createNote,
       saveNote,
       deleteNote,
@@ -295,6 +329,8 @@ export function FolioProvider({ children }: { children: ReactNode }) {
       setTheme,
       refreshProgress,
       touchBookOpened,
+      renameBook,
+      removeBooks,
       createNote,
       saveNote,
       deleteNote,

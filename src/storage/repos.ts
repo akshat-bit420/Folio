@@ -162,7 +162,47 @@ function makeRepo<T extends { id: string }>(store: StoreName) {
   }
 }
 
-export const booksRepo = makeRepo<Book>('books')
+/** Deletes everything belonging to the given book ids in ONE readwrite
+ * transaction across all per-book stores: the book rows, the PDF file
+ * blobs, the covers, the progress rows and every highlight, annotation
+ * and bookmark. The three mark stores are keyed out of line by their own
+ * record id (bookId is only a field, no index), so each is scanned once
+ * inside the same transaction and every doomed record is deleted from it —
+ * the whole removal commits or aborts as a unit. The notes and meta stores
+ * are untouched: personal notes are loose, not tied to a book. Uses only
+ * the existing stores — no version bump, no schema change. */
+function removeBooks(bookIds: string[]): Promise<void> {
+  if (bookIds.length === 0) return Promise.resolve()
+  const doomed = new Set(bookIds)
+  return openDb().then((db) => new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(
+      ['books', 'files', 'covers', 'progress', 'highlights', 'annotations', 'bookmarks'],
+      'readwrite',
+    )
+    // Books, blobs, covers and progress are keyed by the book id — straight
+    // key deletes.
+    for (const id of doomed) {
+      tx.objectStore('books').delete(id)
+      tx.objectStore('files').delete(id)
+      tx.objectStore('covers').delete(id)
+      tx.objectStore('progress').delete(id)
+    }
+    for (const name of ['highlights', 'annotations', 'bookmarks'] as const) {
+      const os = tx.objectStore(name)
+      const scan = os.getAll()
+      scan.onsuccess = () => {
+        for (const row of scan.result as { id: string; bookId: string }[]) {
+          if (doomed.has(row.bookId)) os.delete(row.id)
+        }
+      }
+    }
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  }))
+}
+
+export const booksRepo = { ...makeRepo<Book>('books'), removeMany: removeBooks }
 export const notesRepo = makeRepo<PersonalNote>('notes')
 
 export const filesRepo = {
